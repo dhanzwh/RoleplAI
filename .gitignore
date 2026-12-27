@@ -8,3 +8,11 @@ coverage/
 !.env.example
 data/memory-v4/
 
+
+# Generated native Android build/runtime payloads
+android-app/.gradle/
+android-app/app/build/
+android-app/app/src/main/assets/roleplai/
+android-app/app/src/main/jniLibs/
+android-app/node-mobile/
+.android-runtime-staging/
