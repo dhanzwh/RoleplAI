@@ -654,6 +654,7 @@ export class MemoryV4HostManager {
     return result;
   }
   public listNpcProfiles(sessionId: string) { return this.getOrLoadSession(sessionId).engine.npcProfiles.list(); }
+  public listNpcRelationships(sessionId: string) { return this.getOrLoadSession(sessionId).engine.social.toJSON().edges; }
   /** Explicitly changes one source-backed memory candidate review state. */
   public reviewMemoryRecord(sessionId: string, recordId: string, reviewStatus: MemoryReviewStatus): void {
     const { safeId } = this.getSessionPaths(sessionId);
