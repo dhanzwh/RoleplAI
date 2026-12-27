@@ -982,7 +982,7 @@ export class MemoryV4HostManager {
     sessionId: string,
     payload: unknown,
     reason: string = "restore"
-  ): { migratedFromVersion: number; snapshotVersion: 4; backupCreated: MemoryV4BackupEntry | null; status: MemoryV4SessionStatus } {
+  ): { migratedFromVersion: number; snapshotVersion: 5; backupCreated: MemoryV4BackupEntry | null; status: MemoryV4SessionStatus } {
     const { safeId, snapshotPath } = this.getSessionPaths(sessionId);
     const validated = validateSnapshotPayload(payload);
     const migratedFromVersion = validated.version;
