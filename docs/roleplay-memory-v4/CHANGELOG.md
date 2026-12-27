@@ -1,3 +1,12 @@
+# v4.7 — World, NPC & Knowledge Evolution
+
+- Synced canonical temporal world, NPC profile, social relationship, knowledge, retrieval, and memory orchestration modules from the engine repository.
+- Added session APIs for evolving world entities/facts, project phase activation/supersession, NPC personality evolution review, and relationship start/end history.
+- Added NPC knowledge APIs for explicit witnesses, direct telling, reports, rumors, and inferences.
+- Upgraded persisted campaign snapshot validation and migration to v5 with pre-migration backups for older sessions.
+- Passed fictional story-time anchors, selected world entity IDs, active speaker IDs, and private knowledge perspectives into context construction separately.
+- Added app integration documentation. No live campaign facts are seeded automatically, and no lorebook source bytes are rewritten.
+
 # v4.6 — NPC Identity & Relationship Continuity
 
 - Vendored canonical NPC profile registry and integrated it with the existing social relationship graph.
