@@ -2231,7 +2231,7 @@ SANGAT PENTING:
 
     // v4.4 source ingestion: exact user text is stored under a stable host message ID.
     // The engine source-scoped ingest operation makes retries and edits idempotent.
-    if (latestUserSourceId && latestUserMsg.trim()) {
+    if (settings?.enableMemoryV4 !== false && latestUserSourceId && latestUserMsg.trim()) {
       try {
         memoryV4Manager.ingestSourceMessage(sessionId || "default", {
           id: latestUserSourceId,
@@ -3409,7 +3409,7 @@ SANGAT PENTING:
 
       // v4.4: persist only a completed non-empty assistant turn.
       // A retry for the same user message replaces the same source ID.
-      if (latestUserSourceId && accumulatedText.trim() && streamCompletedSuccessfully) {
+      if (settings?.enableMemoryV4 !== false && latestUserSourceId && accumulatedText.trim() && streamCompletedSuccessfully) {
         try {
           const assistantSourceId = "turn:assistant:" + (rawMessages[lastUserIdx]?.id || lastUserIdx);
           memoryV4Manager.ingestSourceMessage(sessionId || "default", {
