@@ -540,6 +540,16 @@ export class MemoryV4HostManager {
       state.lastLorebookHash === lorebookSha256Before &&
       state.lastAudit
     ) {
+      // Upgrade existing v4.5 sessions too: seed missing profile candidates even when lorebook bytes are unchanged.
+      let addedCandidates = false;
+      for (const candidate of createNpcProfileCandidatesFromLorebook(rawLorebook)) {
+        const existing = state.engine.npcProfiles.get(candidate.characterId);
+        if (!existing || (existing.reviewStatus === "candidate" && existing.source.startsWith("lorebook-catalog:"))) {
+          if (!existing) addedCandidates = true;
+          state.engine.registerNpcProfile(candidate);
+        }
+      }
+      if (addedCandidates) this.persistSnapshot(safeId, state.engine);
       return state.lastAudit;
     }
 
