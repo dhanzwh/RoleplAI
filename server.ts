@@ -436,6 +436,9 @@ async function startServer() {
       const summarySourceRef = typeof sourceBubbleId === "string" && sourceBubbleId.trim() ? sourceBubbleId.trim() : `summary:${crypto.createHash("sha256").update(String(text || "")).digest("hex").slice(0, 16)}`;
       const buildStructuredSummaryResponse = (raw: string) => {
         const structuredSummary = parseStructuredMemorySummary(raw, summarySourceRef);
+        if (!structuredSummary.storyTimeLabel && storyTimestamp?.source !== "fallback") {
+          structuredSummary.storyTimeLabel = storyTimestamp.formatted;
+        }
         return { summary: renderStructuredMemorySummaryMarkdown(structuredSummary), structuredSummary, storyTimestamp };
       };
 
