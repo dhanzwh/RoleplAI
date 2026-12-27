@@ -77,13 +77,15 @@ export interface MemoryV4BackupEntry {
 
 export interface MemoryV4SessionStatus {
   sessionId: string;
-  engineVersion: "4.5";
-  snapshotSchemaVersion: 3;
+  engineVersion: "4.6";
+  snapshotSchemaVersion: 4;
   recordsCount: number;
   revision: number;
   episodesCount: number;
   countriesCount: number;
   voiceProfiles: string[];
+  npcProfiles: string[];
+  socialRelationships: number;
   retrievalMode: "colbert-hybrid" | "bm25f-fallback";
   colbertModel: {
     modelId: string;
@@ -305,8 +307,8 @@ function validateSnapshotPayload(payload: unknown): AnyMemoryV4Snapshot {
   }
   const obj = payload as Record<string, unknown>;
   const version = obj.version;
-  if (version !== 1 && version !== 2 && version !== 3) {
-    throw new Error(`Unsupported Memory Engine snapshot version: ${String(version)}. Expected 1, 2, or 3.`);
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4) {
+    throw new Error(`Unsupported Memory Engine snapshot version: ${String(version)}. Expected 1, 2, 3, or 4.`);
   }
   if (!Array.isArray(obj.records)) {
     throw new Error("Snapshot is missing valid 'records' array.");
@@ -635,6 +637,23 @@ export class MemoryV4HostManager {
     const state = this.getOrLoadSession(sessionId);
     return state.engine.list(filters?.sourceId).filter((record) => !filters?.reviewStatus || record.reviewStatus === filters.reviewStatus);
   }
+  /** Registers an accepted/candidate NPC identity profile for this campaign. */
+  public registerNpcProfile(sessionId: string, profile: import("./memoryV4/npcProfile").NpcIdentityProfile) {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    const result = state.engine.registerNpcProfile(profile);
+    this.persistSnapshot(safeId, state.engine);
+    return result;
+  }
+  /** Registers one explicit directed social relation without inferring an inverse edge. */
+  public registerNpcRelationship(sessionId: string, input: { from: string; relation: import("./memoryV4/socialRelations").SocialRelation; to: string; source: string; confidence?: number; note?: string }) {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    const result = state.engine.registerNpcRelationship(input);
+    this.persistSnapshot(safeId, state.engine);
+    return result;
+  }
+  public listNpcProfiles(sessionId: string) { return this.getOrLoadSession(sessionId).engine.npcProfiles.list(); }
   /** Explicitly changes one source-backed memory candidate review state. */
   public reviewMemoryRecord(sessionId: string, recordId: string, reviewStatus: MemoryReviewStatus): void {
     const { safeId } = this.getSessionPaths(sessionId);
@@ -807,13 +826,15 @@ export class MemoryV4HostManager {
 
     return {
       sessionId: safeId,
-      engineVersion: "4.5",
-      snapshotSchemaVersion: 3,
+      engineVersion: "4.6",
+      snapshotSchemaVersion: 4,
       recordsCount: state.engine.size,
       revision: state.engine.currentRevision,
       episodesCount: state.engine.episodes.list().length,
       countriesCount: state.engine.geography.listCountries().length,
       voiceProfiles: state.engine.voices.listProfiles().map((p) => p.characterId),
+      npcProfiles: state.engine.npcProfiles.list().map((p) => p.characterId),
+      socialRelationships: state.engine.social.toJSON().edges.length,
       retrievalMode: hasColbert ? "colbert-hybrid" : "bm25f-fallback",
       colbertModel: {
         modelId: JINA_COLBERT_V2_ANDROID.modelId,
@@ -859,7 +880,7 @@ export class MemoryV4HostManager {
     sessionId: string,
     payload: unknown,
     reason: string = "restore"
-  ): { migratedFromVersion: number; snapshotVersion: 3; backupCreated: MemoryV4BackupEntry | null; status: MemoryV4SessionStatus } {
+  ): { migratedFromVersion: number; snapshotVersion: 4; backupCreated: MemoryV4BackupEntry | null; status: MemoryV4SessionStatus } {
     const { safeId, snapshotPath } = this.getSessionPaths(sessionId);
     const validated = validateSnapshotPayload(payload);
     const migratedFromVersion = validated.version;
@@ -881,7 +902,7 @@ export class MemoryV4HostManager {
 
     return {
       migratedFromVersion,
-      snapshotVersion: 3,
+      snapshotVersion: 4,
       backupCreated,
       status: this.getStatus(sessionId),
     };
