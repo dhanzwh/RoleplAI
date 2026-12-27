@@ -2292,7 +2292,6 @@ SANGAT PENTING:
         memoryV4Result = await memoryV4Manager.buildContextForTurn({
           sessionId: sessionId || "default",
           query: latestUserMsg,
-          recentMessages: priorHistory.map((m) => ({ role: m.role, text: m.text })),
           storyTimeAnchor,
           lorebook: hasRawLorebook ? lorebook : undefined,
           strictKnowledge: Boolean(settings?.memoryV4StrictKnowledge),
