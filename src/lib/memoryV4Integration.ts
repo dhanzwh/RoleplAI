@@ -687,7 +687,67 @@ export class MemoryV4HostManager {
     return result;
   }
   public listNpcProfiles(sessionId: string) { return this.getOrLoadSession(sessionId).engine.npcProfiles.list(); }
-  public listNpcRelationships(sessionId: string) { return this.getOrLoadSession(sessionId).engine.social.toJSON().edges; }
+  public listNpcRelationships(sessionId: string) { return this.getOrLoadSession(sessionId).engine.social.history(); }
+
+  public registerNpcEvolution(sessionId:string,input:Omit<NpcProfileEvolution,'reviewStatus'|'recordedAt'> & {reviewStatus?:NpcProfileReviewStatus;recordedAt?:number}) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.registerNpcEvolution(input); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public listNpcEvolutions(sessionId:string,characterId?:string) { return this.getOrLoadSession(sessionId).engine.npcProfiles.listEvolutions({characterId}); }
+  public reviewNpcEvolution(sessionId:string,id:string,status:NpcProfileReviewStatus) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.reviewNpcEvolution(id,status); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public endNpcRelationship(sessionId:string,edgeId:string,effectiveAt:number,source:string) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.endNpcRelationship(edgeId,effectiveAt,source); this.persistSnapshot(safeId,state.engine); return result;
+  }
+
+  public registerWorldEntity(sessionId:string,input:WorldEntityInput) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.registerWorldEntity(input); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public listWorldEntities(sessionId:string) { return this.getOrLoadSession(sessionId).engine.worldState.listEntities(); }
+  public reviewWorldEntity(sessionId:string,entityId:string,status:WorldReviewStatus) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.worldState.reviewEntity(entityId,status); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public addWorldFact(sessionId:string,input:WorldFactInput,mode:'active'|'planned'|'candidate'='active') {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=mode==='planned' ? state.engine.worldState.planFact(input) : mode==='candidate' ? state.engine.proposeWorldFact(input) : state.engine.addWorldFact(input);
+    this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public listWorldFacts(sessionId:string,query:import("./memoryV4/temporalWorldState").WorldQuery={}) { return this.getOrLoadSession(sessionId).engine.worldState.query(query); }
+  public reviewWorldFact(sessionId:string,factId:string,status:WorldReviewStatus,eventId:string,source:string,timestamp?:number) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.reviewWorldFact(factId,status,eventId,source,timestamp); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public activateWorldPlan(sessionId:string,factId:string,eventId:string,options:{activatedAt?:number;supersedeFactIds?:string[];source:string}) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.worldState.activatePlan(factId,eventId,options); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public supersedeWorldFact(sessionId:string,oldFactId:string,replacement:WorldFactInput,eventId:string) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.worldState.supersedeFact(oldFactId,replacement,eventId); this.persistSnapshot(safeId,state.engine); return result;
+  }
+
+  public registerKnowledgeCharacter(sessionId:string,input:{id:string;name:string;aliases?:string[];age?:string;role?:string;relationships?:string[];facts?:string[];source?:string;confidence?:number}) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.knowledge.registerCharacter(input); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public recordKnowledgeReport(sessionId:string,input:{id:string;reporterId:string;recipientId:string;knowledgeId:string;evidence:string;time?:string|number;place?:string;confidence?:number}):KnowledgeEvent {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.recordKnowledgeReport(input); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public recordKnowledgeRumor(sessionId:string,input:{id:string;recipientId:string;claim:string;sourceCharacterId?:string;evidence?:string;confidence?:number;time?:string|number;place?:string}):KnowledgeEvent {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.recordKnowledgeRumor(input); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public recordKnowledgeInference(sessionId:string,input:{id:string;characterId:string;claim:string;basedOnKnowledgeIds:string[];evidence:string;confidence?:number;time?:string|number;place?:string}):KnowledgeEvent {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.recordKnowledgeInference(input); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public getNpcKnowledge(sessionId:string,characterId:string,asOf?:number) { return this.getOrLoadSession(sessionId).engine.knowledge.renderKnowledgeForCharacter(characterId,asOf); }
   /** Explicitly changes one source-backed memory candidate review state. */
   public reviewMemoryRecord(sessionId: string, recordId: string, reviewStatus: MemoryReviewStatus): void {
     const { safeId } = this.getSessionPaths(sessionId);
