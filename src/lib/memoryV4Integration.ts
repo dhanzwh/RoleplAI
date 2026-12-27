@@ -710,6 +710,7 @@ export class MemoryV4HostManager {
       countTokens: estimateTokenCount,
       strictKnowledge: Boolean(input.strictKnowledge),
       perspectiveCharacterIds: perspectiveCharacterIds.length ? perspectiveCharacterIds : undefined,
+      identityCharacterIds: activeSpeakerIds.length ? activeSpeakerIds : undefined,
       includeSourceLabels: true,
       includeStoryTime: true,
       includeEpisodes: true,
