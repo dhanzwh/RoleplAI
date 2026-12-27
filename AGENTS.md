@@ -1,4 +1,4 @@
-# RoleplAI Agent Instructions — v4.7 World & NPC Evolution
+# RoleplAI Agent Instructions — v4.9 Campaign Mode & Universal Roleplay
 
 Read this file before changing the memory integration or the roleplay turn pipeline.
 
@@ -7,6 +7,7 @@ Read this file before changing the memory integration or the roleplay turn pipel
 - The reusable engine source of truth is https://github.com/dhanzwh/roleplay-memory-engine.
 - The application vendors canonical engine modules under src/lib/memoryV4/.
 - Keep vendor modules byte-identical to the matching canonical files unless an app-specific adapter is required and explicitly documented.
+- Read docs/roleplay-memory-v4/V4.9_ROLEPLAY_MODE.md for campaign genre/purpose detection, mode-switch behavior, and v6 persistence.
 - Read docs/roleplay-memory-v4/V4.7_WORLD_NPC_EVOLUTION.md for host API and persistence contracts.
 - Read docs/roleplay-memory-v4/V4.6_NPC_IDENTITY.md for profile and relationship continuity.
 - Do not create duplicate location registries, scene-presence systems, episodic stores, character mind stores, profile registries, or relationship graphs.
@@ -141,3 +142,16 @@ Before claiming a change is finished:
 4. Compare canonical module content hashes with the app vendor copies.
 5. Check the exact GitHub Actions run for both repositories.
 6. Report any feature that is API-ready but not yet wired into the live turn-extraction flow or seeded into the active campaign.
+
+
+## Campaign genre and purpose (v4.9)
+
+Before generation, resolve the current campaign presentation mode through memoryV4Manager.resolveRoleplayMode(sessionId, latestUserMsg, campaignContext).
+
+- Keep the active genre/purpose unless the latest user turn explicitly requests a new roleplay/campaign mode.
+- Do not switch because an in-world message mentions a dragon, sword, office, CEO, spaceship, or other genre vocabulary.
+- Inject the returned presentation prompt into the generation system prompt regardless of whether memory-v4 retrieval is in shadow mode.
+- Use the session API to explicitly inspect/set/clear a profile when the UI provides a mode control.
+- Preserve system prompt, lorebook, established format, and canon. Do not fabricate mechanics or outcomes.
+- Snapshot v6 is canonical. Preserve and back up v1-v5 saves before migration; never assign a mode to an old save by guess.
+- The mode is session-scoped. Until memory partitioning exists, use separate app sessions for unrelated campaigns.
