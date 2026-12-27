@@ -31,6 +31,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import type { Chunk } from "./memoryV4/lorebookSearch";
+import { createNpcProfileCandidatesFromLorebook } from "./memoryV4/npcProfile";
 import type { MemoryIngestInput, MemoryRecord, MemoryReviewStatus } from "./memoryV4/memoryIntelligence";
 import type { StoryTimeAnchorInput } from "./memoryV4/relativeStoryTime";
 import {
@@ -548,6 +549,15 @@ export class MemoryV4HostManager {
     // Import into the v4.0 facade under a dedicated immutable namespace.
     // Other sources (e.g. derived turns, curated episodes) remain preserved.
     state.engine.importLorebookChunks(IMMUTABLE_LOREBOOK_NAMESPACE, chunks, sourceRevision);
+    // Reuse the existing deterministic entity catalogue to seed review-only NPC profiles.
+    // Existing accepted/manual profiles are never overwritten by lorebook refreshes.
+    const profileCandidates = createNpcProfileCandidatesFromLorebook(rawLorebook);
+    for (const candidate of profileCandidates) {
+      const existing = state.engine.npcProfiles.get(candidate.characterId);
+      if (!existing || (existing.reviewStatus === "candidate" && existing.source.startsWith("lorebook-catalog:"))) {
+        state.engine.registerNpcProfile(candidate);
+      }
+    }
 
     const lorebookSha256After = computeSha256(rawLorebook);
     if (lorebookSha256Before !== lorebookSha256After) {
