@@ -6,7 +6,7 @@ plugins {
 }
 
 val roleplaiVersion = providers.gradleProperty("roleplaiVersion").orElse("0.1.0").get()
-val versionParts = Regex("""^(\\d+)\\.(\\d+)\\.(\\d+).*""").matchEntire(roleplaiVersion)
+val versionParts = Regex("""^(\d+)\.(\d+)\.(\d+).*""").matchEntire(roleplaiVersion)
     ?: throw GradleException("Invalid RoleplAI Android version: $roleplaiVersion")
 val versionCodeValue = versionParts.groupValues[1].toInt() * 10000 +
     versionParts.groupValues[2].toInt() * 100 + versionParts.groupValues[3].toInt()

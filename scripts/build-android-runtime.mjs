@@ -81,5 +81,6 @@ await writeFile(path.join(appAssets, "bundle-version.txt"), "0.1.0+" + version.s
 
 console.log("RoleplAI Android runtime staged:");
 console.log("  files:", files.length);
-console.log("  size:", Math.round(files.reduce((sum, relative) => sum + 0, 0)), "(file list is embedded in APK)");
+const totalBytes = (await Promise.all(files.map(async relative => (await stat(path.join(appAssets, relative))).size))).reduce((sum, size) => sum + size, 0);
+console.log("  size:", (totalBytes / (1024 * 1024)).toFixed(1) + " MiB");
 console.log("  bundle:", version.slice(0, 16));
