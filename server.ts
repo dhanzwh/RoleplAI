@@ -5195,7 +5195,7 @@ Kembalikan JSON dengan struktur persis:
   });
 
   const server = http.createServer(app);
-  let viteInstance: Awaited<ReturnType<typeof createViteServer>> | null = null;
+  let viteInstance: import("vite").ViteDevServer | null = null;
 
   // Vite integration: initialize in parallel so port 3000 opens immediately for health checks
   if (process.env.NODE_ENV !== "production") {

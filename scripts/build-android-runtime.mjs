@@ -37,7 +37,8 @@ const runtimePackage = {
   dependencies: {
     "@google/genai": "3.12.0",
     dotenv: "17.4.1",
-    express: "4.22.1"
+    express: "4.22.1",
+    "node-fetch": "3.3.2"
   }
 };
 await writeFile(path.join(work, "package.json"), JSON.stringify(runtimePackage, null, 2) + "\n");
