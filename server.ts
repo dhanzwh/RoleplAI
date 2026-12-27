@@ -994,6 +994,32 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
     }
   });
 
+  app.get("/api/memory-v4/:sessionId/roleplay-mode", (req, res) => {
+    try {
+      return res.json({ success: true, profile: memoryV4Manager.getRoleplayMode(req.params.sessionId) });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
+  app.post("/api/memory-v4/:sessionId/roleplay-mode", (req, res) => {
+    try {
+      const profile = memoryV4Manager.setRoleplayMode(req.params.sessionId, req.body?.profile ?? req.body);
+      return res.json({ success: true, profile, status: memoryV4Manager.getStatus(req.params.sessionId) });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
+  app.delete("/api/memory-v4/:sessionId/roleplay-mode", (req, res) => {
+    try {
+      memoryV4Manager.clearRoleplayMode(req.params.sessionId);
+      return res.json({ success: true, profile: null, status: memoryV4Manager.getStatus(req.params.sessionId) });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
   app.get("/api/memory-v4/:sessionId/records", (req, res) => {
     try {
       const sourceId = typeof req.query.sourceId === "string" ? req.query.sourceId : undefined;
@@ -2618,10 +2644,23 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
       }
     }
 
-    // v4.4 runs in shadow mode by default. Switch prompt injection only via memoryV4PromptMode="v4".
-    let memoryV4Result: MemoryV4TurnResult | null = null;
+    // v4.9 selects the presentation contract before memory context and model generation.
+    // A mode switch is persisted per session and remains active through ordinary in-world turns.
+    let roleplayModeResolution: ReturnType<typeof memoryV4Manager.resolveRoleplayMode> | null = null;
+
+    // v4.4 runs in shadow mode by default. Switch memory-block injection only via memoryV4PromptMode="v4".
     if (settings?.enableMemoryV4 !== false) {
       try {
+        roleplayModeResolution = memoryV4Manager.resolveRoleplayMode(
+          sessionId || "default",
+          latestUserMsg,
+          [settings?.systemPrompt || "", typeof lorebook === "string" ? lorebook.slice(0, 8000) : ""].join("\n\n")
+        );
+        if (roleplayModeResolution.changed && roleplayModeResolution.profile) {
+          console.log(`[ROLEPLAY MODE v4.9] Session ${sessionId || "default"} switched to ${roleplayModeResolution.profile.genre}/${roleplayModeResolution.profile.purpose} (${roleplayModeResolution.profile.formatId}).`);
+        }
+
+        let memoryV4Result: MemoryV4TurnResult | null = null;
         memoryV4Result = await memoryV4Manager.buildContextForTurn({
           sessionId: sessionId || "default",
           query: latestUserMsg,
@@ -2663,6 +2702,12 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
 5. KONTINUITAS STATUS & LOKASI KARAKTER / NPC REAL-TIME: Jika seorang karakter/NPC sedang berada di suatu lokasi atau memiliki status tertentu di alur terkini, karakter tersebut HARUS merespons secara konsisten dari lokasi dan status terkininya. Dilarang menganggap karakter sedang berada di tempat kerja/rutinitas lama jika sedang beraktivitas di lokasi lain.
 6. BATAS SATU GILIRAN RESPON & HEADER TUNGGAL (SINGLE-TURN INTEGRITY): Setiap kali membalas, hasilkan HANYA SATU (1) giliran respon cerita untuk pesan pengguna terakhir. Jika instruksi persona/format Anda mewajibkan header tanggal/waktu/lokasi di baris pertama, tuliskan header tersebut HANYA SEKALI di baris paling awal balasan—DILARANG KERAS menulis header tanggal/waktu/lokasi kedua di tengah/akhir balasan, DILARANG menggabungkan dua adegan/balasan sekaligus, dan DILARANG melompat mengambil alih giliran atau aksi pengguna berikutnya.
 7. ANTI-VERBATIM ECHO (DILARANG MENYALIN BALASAN SEBELUMNYA): Jangan pernah menyalin ulang, mengutip utuh, atau menulis kembali isi balasan model sebelumnya ke dalam balasan baru ini. Setiap balasan HARUS 100% melanjutkan alur adegan baru sebagai tanggapan langsung atas pesan pengguna terakhir.`;
+
+    // v4.9 mode instructions are injected independently of memory-v4 shadow/v4 prompt selection.
+    // They select format only; existing lorebook, character, and user instructions remain authoritative.
+    if (roleplayModeResolution?.promptBlock) {
+      systemInstructionsBlock += `\n\n${roleplayModeResolution.promptBlock}`;
+    }
 
     // Creative Writing & Mature Fiction Immersion Directives (Zero adversarial trigger tokens)
     if (!settings?.safetyFilter || settings?.nsfwVulgarity) {
