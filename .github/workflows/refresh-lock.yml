@@ -6,6 +6,8 @@ on:
     paths:
       - package.json
       - package-lock.json
+      - server.ts
+      - src/lib/memoryV4Integration.ts
       - .github/workflows/refresh-lock.yml
 
 permissions:
