@@ -2,7 +2,6 @@ import express from "express";
 import http from "http";
 import path from "path";
 import crypto from "crypto";
-import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import dotenv from "dotenv";
 import fs from "fs";
@@ -5181,14 +5180,15 @@ Kembalikan JSON dengan struktur persis:
 
   // Vite integration: initialize in parallel so port 3000 opens immediately for health checks
   if (process.env.NODE_ENV !== "production") {
-    const viteReadyPromise = createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: false,
-        watch: null,
-      },
-      appType: "spa",
-    })
+    const viteReadyPromise = import("vite")
+      .then(({ createServer }) => createServer({
+        server: {
+          middlewareMode: true,
+          hmr: false,
+          watch: null,
+        },
+        appType: "spa",
+      }))
       .then((vite) => {
         viteInstance = vite;
         console.log("Vite development middleware mounted (HMR disabled for iframe stability).");
