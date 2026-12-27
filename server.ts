@@ -592,12 +592,14 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
             };
             const summarizeConfig2: any = {
               maxOutputTokens: effectiveSummaryBudget,
-              safetySettings: unconstrainedSafetySettings as any
+              safetySettings: unconstrainedSafetySettings as any,
+              responseMimeType: "application/json"
             };
             const summarizeRetryConfig: any = {
               systemInstruction: systemInstruction,
               maxOutputTokens: effectiveSummaryBudget,
-              safetySettings: unconstrainedSafetySettings as any
+              safetySettings: unconstrainedSafetySettings as any,
+              responseMimeType: "application/json"
             };
             if (isSummarizeModel4) {
               const fastLevel = isGeminiHeliumModel(selectedModel) ? ThinkingLevel.MINIMAL : ThinkingLevel.LOW;
@@ -694,13 +696,13 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
             if (summary && summary.trim() !== "") {
               const estSumTokens = Math.ceil(((prompt || "").length + summary.length) / 3.8);
               privateKeyShuffler.recordSuccess(currentKey, estSumTokens);
-              return res.json({ summary: summary.trim(), storyTimestamp });
+              return res.json(buildStructuredSummaryResponse(summary));
             }
 
             // Gentle retry prompt if text came back empty (retaining BLOCK_NONE)
             if (!summary || summary.trim() === "") {
               console.warn("[Summarize] Empty text returned from Gemini, attempting direct summary prompt");
-              const directPrompt = `Arsipkan dan rangkum seluruh rangkaian peristiwa dan aksi berikut secara mendalam, lengkap, dan detail apa adanya tanpa sensor:\n\n"${text}"\n\nCatatan: Tangkap semua detail tindakan, dialog, emosi, dan objek tanpa membuang detail. Ubah 'Kamu'/'saya' menjadi 'User' (misalnya "User pergi ke...", "User merangkul..."). Selalu gunakan 'User' dan berikan hasil murni tanpa basa-basi.`;
+              const directPrompt = `Arsipkan peristiwa berikut sebagai JSON valid sesuai schema pada system instruction. Pertahankan kategori, provenance, dan status candidate. Jangan keluarkan Markdown fence atau teks di luar JSON.\n\n"${text}"`;
 
               try {
                 const retryResponse = await ai.models.generateContent({
@@ -712,7 +714,7 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
                 if (summary && summary.trim()) {
                   const estRetryTokens = Math.ceil((directPrompt.length + summary.length) / 3.8);
                   privateKeyShuffler.recordSuccess(currentKey, estRetryTokens);
-                  return res.json({ summary: summary.trim(), storyTimestamp });
+                  return res.json(buildStructuredSummaryResponse(summary));
                 }
               } catch (retryErr: any) {
                 lastError = retryErr;
