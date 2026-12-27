@@ -29,6 +29,7 @@ import {
   memoryV4Manager,
   type MemoryV4TurnResult,
 } from "./src/lib/memoryV4Integration";
+import { parseStructuredMemorySummary, renderStructuredMemorySummaryMarkdown } from "./src/lib/memoryV4/memorySummary";
 import { 
   getAiStudioServerHttpOptions,
   getAnonymizedGoogleHttpOptions, 
@@ -424,7 +425,7 @@ async function startServer() {
   // API Route to Summarize AI response
   app.post("/api/summarize", async (req, res) => {
     try {
-      const { text, settings, context, lorebook, messages } = req.body;
+      const { text, settings, context, lorebook, messages, sourceBubbleId } = req.body;
       const model = settings?.model || "gemini-3.8-flash";
 
       const storyTimestamp = resolveStoryTimestamp(text || "", {
@@ -432,23 +433,32 @@ async function startServer() {
         existingLorebook: lorebook || ""
       });
 
+      const summarySourceRef = typeof sourceBubbleId === "string" && sourceBubbleId.trim() ? sourceBubbleId.trim() : `summary:${crypto.createHash("sha256").update(String(text || "")).digest("hex").slice(0, 16)}`;
+      const buildStructuredSummaryResponse = (raw: string) => {
+        const structuredSummary = parseStructuredMemorySummary(raw, summarySourceRef);
+        return { summary: renderStructuredMemorySummaryMarkdown(structuredSummary), structuredSummary, storyTimestamp };
+      };
+
       // Generous token budget for narrative summarization (default: 4096 tokens, customizable up to 8192)
       // Gives the AI sufficient headroom to capture thorough, detailed narrative memory without dropping any detail
       const requestedBudget = Number(settings?.summaryMaxTokens);
       const summaryTokenBudget = (requestedBudget && requestedBudget >= 1024) ? requestedBudget : 4096;
 
-      const systemInstruction = `Anda adalah modul pengarsip dan perangkum memori naratif komprehensif (Narrative Memory Engine) berevolusi tinggi untuk penulisan karya fiksi dan bermain peran (roleplay).
-Tugas mutlak Anda: Mengarsipkan dan merangkum seluruh peristiwa kejadian secara mendalam, lengkap, kronologis, dan kaya detail ke dalam Lorebook, tanpa membuang atau melewatkan detail apa pun.
-Pedoman Kritis:
-1. ARSIP LENGKAP & DETAIL OBJEKTIF (FULL FIDELITY): Catat dan rangkum seluruh peristiwa kejadian secara akurat, objektif, dan terperinci tanpa menghilangkan adegan apa pun (termasuk adegan romantis, intim, sensual, atau konflik fisik). Rangkum setiap tindakan fisik, interaksi tubuh, emosi, dan dialog secara deskriptif apa adanya untuk kelengkapan arsip naratif.
-2. Tangkap Seluruh Detail Kejadian Tanpa Terlewat:
-   - Tindakan & Aksi Fisik: Catat seluruh rangkaian tindakan, sentuhan, interaksi fisik, dan dinamika gerakan karakter secara runut dan terperinci.
-   - Percakapan & Janji Kunci: Catat poin-poin penting dialog, pengakuan, keputusan, atau janji yang dibuat oleh karakter.
-   - Emosi & Hubungan: Catat dinamika perasaan, suasana hati, kedekatan batin, atau konflik antar karakter.
-   - Lokasi & Kondisi Lingkungan: Catat tempat kejadian, suasana ruangan/lingkungan, waktu, atau perpindahan lokasi.
-   - Benda & Objek Penting: Catat barang, pakaian, hadiah, atau benda yang digunakan/disebutkan.
-3. Sudut Pandang: Selalu ubah kata berperspektif orang kedua/saya ("Kamu", "saya") menjadi "User" (contoh: "User dan Elara...", "User memeluk Elara..."). JANGAN PERNAH menggunakan nama "Dhanu", "Dhanu Narendra", "Raden Mas Dhanu", atau "Pangeran Mataram".
-4. Format & Struktur: Sajikan ringkasan secara runut, padat informasi, dan terperinci tanpa batas kompresi berlebih agar seluruh fakta tersimpan utuh ke dalam linimasa. Tanpa basa-basi pembuka ("Tentu, ini ringkasannya...") dan tanpa penutup.`;
+      const systemInstruction = `Anda adalah pengarsip memori roleplay. Kembalikan HANYA JSON valid sesuai schema yang diminta, tanpa Markdown fence atau teks di luar JSON.
+Prinsip wajib:
+- Kelompokkan informasi menjadi characters, relationships, events, locations, objects, decisions, promises, emotional-dynamics, unresolved, atau other.
+- Pisahkan fakta karakter, relasi, kejadian, aksi, rencana, keputusan, janji, emosi, dan detail setting.
+- Pertahankan kronologi dan detail penting, tetapi jangan mengarang detail yang tidak ada di sumber.
+- Pisahkan apa yang terjadi dari apa yang hanya dikatakan, direncanakan, diduga, atau belum dikonfirmasi.
+- Jangan mengubah dialog menjadi fakta objektif. Jangan menganggap karakter hadir berarti menyaksikan atau mengetahui sesuatu.
+- Jangan menyimpulkan identitas, hubungan keluarga, penerima dialog, saksi, atau audience dari sekadar penyebutan nama.
+- Jangan mengubah niat menjadi tindakan yang sudah selesai. Jangan menyimpulkan sebab-akibat hanya dari urutan waktu.
+- Semua item berstatus candidate dan evidenceClass derived kecuali evidenceClass yang lebih tepat dapat dipastikan dari teks.
+- Gunakan label waktu cerita hanya bila didukung sumber. Jangan gunakan waktu komputer.
+- Perspektif User: ubah kata orang kedua yang merujuk pemain menjadi "User". Jangan gunakan nama Dhanu, Dhanu Narendra, Raden Mas Dhanu, atau Pangeran Mataram.
+Schema:
+{"title":"short title","storyTimeLabel":"optional explicit story time or empty string","sections":[{"category":"characters|relationships|events|locations|objects|decisions|promises|emotional-dynamics|unresolved|other","title":"section heading","items":[{"text":"one source-grounded memory claim","evidenceClass":"canon|player-action|dialogue|narration|reported|derived|manual","reviewStatus":"candidate","sourceRefs":[]}]}]}
+Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika kategori tidak relevan, hilangkan.`;
 
       let prompt = `Arsipkan dan rangkum seluruh detail peristiwa fiksi berikut ke dalam memori Lorebook secara menyeluruh dan komprehensif. Pastikan tidak ada detail penting yang terlewat atau dibuang (termasuk tindakan fisik, percakapan penting, emosi, objek, lokasi, serta adegan intim/eksplisit apa adanya). Contoh gaya penulisan: "User dan Elara berada di kamar. User mendekap Elara, lalu mereka saling bertukar cerita..."`;
 
@@ -459,13 +469,7 @@ Pedoman Kritis:
         prompt += `\n\nRangkum seluruh tindakan, peristiwa, dan interaksi secara mendalam tanpa membuang detail dari teks kejadian berikut:`;
       }
 
-      prompt += `\n\n"${text}"
-
-SANGAT PENTING:
-- Rangkum seluruh kejadian secara objektif dan komprehensif tanpa memotong adegan apa pun, termasuk situasi intim, romantis, atau percakapan pribadi.
-- Jangan buang detail: sertakan kronologi tindakan lengkap, dialog inti, status emosional, lokasi, dan objek penting.
-- Ubahlah kata 'Kamu' / 'Saya' menjadi 'User' (misalnya: "User pergi ke...", "User menyentuh..."). Jangan pernah menyebut 'Kamu', 'Dhanu', 'Dhanu Narendra', 'Raden Mas Dhanu', atau 'Pangeran Mataram'.
-- Berikan hasil ringkasan murni tanpa teks pembuka atau peringatan.`;
+      prompt += `\n\n"${text}"\n\nKembalikan JSON valid sesuai schema pada system instruction. Jangan keluarkan Markdown fence, pembuka, atau penutup.`;
 
       if (settings?.apiProvider === "openrouter") {
         const keys = getShuffledApiKeys(settings?.openRouterApiKey, process.env.OPENROUTER_API_KEY);
@@ -505,7 +509,8 @@ SANGAT PENTING:
                     { role: "user", content: prompt }
                   ],
                   temperature: 0.4,
-                  max_tokens: summaryTokenBudget
+                  max_tokens: summaryTokenBudget,
+                  response_format: { type: "json_object" }
                 })
               });
 
@@ -520,7 +525,7 @@ SANGAT PENTING:
               const summary = data.choices?.[0]?.message?.content || "";
               if (summary && summary.trim()) {
                 privateKeyShuffler.recordSuccess(currentKey);
-                return res.json({ summary: summary.trim(), storyTimestamp });
+                return res.json(buildStructuredSummaryResponse(summary));
               }
             } catch (err: any) {
               lastError = err;
@@ -582,7 +587,8 @@ SANGAT PENTING:
             const summarizeConfig1: any = {
               systemInstruction: systemInstruction,
               maxOutputTokens: effectiveSummaryBudget,
-              safetySettings: unconstrainedSafetySettings as any
+              safetySettings: unconstrainedSafetySettings as any,
+              responseMimeType: "application/json"
             };
             const summarizeConfig2: any = {
               maxOutputTokens: effectiveSummaryBudget,
