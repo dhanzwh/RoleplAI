@@ -4,11 +4,11 @@ A modular retrieval, memory, and continuity engine for long-running AI roleplay.
 
 **Repository status:** implementation and host integration are maintained in the RoleplAI application repository. The canonical reusable engine lives in [roleplay-memory-engine](https://github.com/dhanzwh/roleplay-memory-engine); this app vendors the matching modules under src/lib/memoryV4/ and connects them to session persistence and API routes. Verify both repositories' CI before treating a milestone as complete.
 
-## Current implementation line: v4.7
+## Current implementation line: v4.8
 
-v4.7 connects the temporal world-state engine with NPC identity evolution, time-aware relationship history, and per-character knowledge provenance. Existing geography, narrative continuity, episodic memory, and character mental-state stores remain the canonical stores for their original concerns.
+v4.8 adds scene-local environmental grounding on top of the temporal world-state engine. It distinguishes operational locations from parcel-level activities and requires explicit provenance for environmental effects and phone-call audibility. v4.7 connects the temporal world-state engine with NPC identity evolution, time-aware relationship history, and per-character knowledge provenance. Existing geography, narrative continuity, episodic memory, and character mental-state stores remain the canonical stores for their original concerns.
 
-See [v4.7 world, NPC, and knowledge evolution](./V4.7_WORLD_NPC_EVOLUTION.md) and [v4.6 NPC identity](./V4.6_NPC_IDENTITY.md).
+See [v4.8 world-state grounding](./V4.8_WORLD_STATE_GROUNDING.md), [v4.7 world, NPC, and knowledge evolution](./V4.7_WORLD_NPC_EVOLUTION.md) and [v4.6 NPC identity](./V4.6_NPC_IDENTITY.md).
 
 ## Non-negotiable project rule
 

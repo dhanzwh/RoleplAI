@@ -1,3 +1,10 @@
+# v4.8 — World State Grounding & Scene Causality
+
+- Synced canonical environmental grounding and context integration from the engine repository.
+- Added a session API for registering source-backed, location-scoped environmental activities.
+- Forwarded exact active world entity IDs and world-evolution flags through the query endpoint.
+- Added integration documentation; no lorebook bytes or snapshot schema were changed.
+
 # v4.7 — World, NPC & Knowledge Evolution
 
 - Synced canonical temporal world, NPC profile, social relationship, knowledge, retrieval, and memory orchestration modules from the engine repository.

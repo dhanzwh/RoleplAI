@@ -977,6 +977,9 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
         activeSpeakerIds: body.activeSpeakerIds,
         addresseeIds: body.addresseeIds,
         sceneContext: body.sceneContext,
+        activeWorldEntityIds: Array.isArray(body.activeWorldEntityIds) ? body.activeWorldEntityIds : [],
+        includeWorldEvolution: body.includeWorldEvolution !== false,
+        includePlannedWorldChanges: Boolean(body.includePlannedWorldChanges),
         requestedLanguage: body.requestedLanguage,
         environmentLanguage: body.environmentLanguage,
         recallFromEpisodeId: body.recallFromEpisodeId,
@@ -1073,6 +1076,14 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
       if(!["candidate","accepted","disputed","rejected","archived"].includes(status)) return res.status(400).json({success:false,error:"Invalid world entity reviewStatus"});
       const entity=memoryV4Manager.reviewWorldEntity(req.params.sessionId,req.params.entityId,status as any);
       return res.json({success:true,entity});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/world/activities", (req,res) => {
+    try {
+      const body=req.body||{};
+      if(typeof body.id!=="string"||typeof body.name!=="string"||typeof body.source!=="string"||!Array.isArray(body.locationIds)||typeof body.status!=="string"||typeof body.validFrom!=="number") return res.status(400).json({success:false,error:"id, name, source, locationIds, status and fictional validFrom are required"});
+      const activity=memoryV4Manager.registerEnvironmentalActivity(req.params.sessionId,body);
+      return res.json({success:true,activity,status:memoryV4Manager.getStatus(req.params.sessionId)});
     } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
   });
   app.get("/api/memory-v4/:sessionId/world/facts", (req,res) => {

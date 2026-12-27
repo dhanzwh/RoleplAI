@@ -56,6 +56,8 @@ import { JINA_COLBERT_V2_ANDROID } from "./memoryV4/semanticModelConfig";
 import type { VoiceDirective, VoiceSceneContext, VoiceValidationResult } from "./memoryV4/characterVoice";
 import type { GeographicOutputValidation } from "./memoryV4/geographicIdentity";
 import { estimateTokenCount } from "./tokenUtils";
+import { registerEnvironmentalActivity as registerEnvironmentalActivityRecord } from "./memoryV4/environmentalGrounding";
+import type { EnvironmentalActivityInput } from "./memoryV4/environmentalGrounding";
 
 /** Supported persisted campaign snapshot union for backward-compatible restores. */
 export type AnyMemoryV4Snapshot =
@@ -85,7 +87,7 @@ export interface MemoryV4BackupEntry {
 
 export interface MemoryV4SessionStatus {
   sessionId: string;
-  engineVersion: "4.7";
+  engineVersion: "4.8";
   snapshotSchemaVersion: 5;
   recordsCount: number;
   revision: number;
@@ -707,6 +709,10 @@ export class MemoryV4HostManager {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.registerWorldEntity(input); this.persistSnapshot(safeId,state.engine); return result;
   }
+  public registerEnvironmentalActivity(sessionId:string,input:EnvironmentalActivityInput) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=registerEnvironmentalActivityRecord(state.engine.worldState,input); this.persistSnapshot(safeId,state.engine); return result;
+  }
   public listWorldEntities(sessionId:string) { return this.getOrLoadSession(sessionId).engine.worldState.listEntities(); }
   public reviewWorldEntity(sessionId:string,entityId:string,status:WorldReviewStatus) {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
@@ -940,7 +946,7 @@ export class MemoryV4HostManager {
 
     return {
       sessionId: safeId,
-      engineVersion: "4.7",
+      engineVersion: "4.8",
       snapshotSchemaVersion: 5,
       recordsCount: state.engine.size,
       revision: state.engine.currentRevision,
