@@ -145,7 +145,7 @@ data class MemorySnapshot(
     val error: String = ""
 )
 
-internal data class RoleplayUiState(
+data class RoleplayUiState(
     val sessions: List<RoleplaySession> = emptyList(),
     val activeSessionId: String? = null,
     val settings: AppSettings = AppSettings(),

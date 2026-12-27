@@ -3,7 +3,7 @@ package com.dhanzwh.roleplai
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal sealed interface BackendStatus {
+sealed interface BackendStatus {
     data object Starting : BackendStatus
     data class Ready(val origin: String, val token: String) : BackendStatus
     data class Failed(val reason: String) : BackendStatus
