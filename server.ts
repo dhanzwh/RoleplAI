@@ -1165,7 +1165,7 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
   app.post("/api/memory-v4/:sessionId/npc-knowledge/telling", (req,res) => {
     try {
       const body=req.body||{};
-      if(typeof body.fromCharacterId!=="string"||typeof body.toCharacterId!=="string"||typeof body.eventId!=="string"||(body.factIds!==undefined&&!Array.isArray(body.factIds))) return res.status(400).json({success:false,error:"fromCharacterId, toCharacterId, eventId and optional factIds are required"});
+      if(typeof body.fromCharacterId!=="string"||typeof body.toCharacterId!=="string"||typeof body.eventId!=="string"||typeof body.viaEventId!=="string"||(body.factIds!==undefined&&!Array.isArray(body.factIds))) return res.status(400).json({success:false,error:"fromCharacterId, toCharacterId, eventId, viaEventId (a registered story-time telling/utterance event), and optional factIds are required"});
       memoryV4Manager.recordKnowledgeTelling(req.params.sessionId,body);
       return res.json({success:true});
     } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
