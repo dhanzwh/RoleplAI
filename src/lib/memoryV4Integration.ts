@@ -679,7 +679,7 @@ export class MemoryV4HostManager {
     return result;
   }
   /** Registers one explicit directed social relation without inferring an inverse edge. */
-  public registerNpcRelationship(sessionId: string, input: { from: string; relation: import("./memoryV4/socialRelations").SocialRelation; to: string; source: string; confidence?: number; note?: string }) {
+  public registerNpcRelationship(sessionId: string, input: { id?:string; from: string; relation: import("./memoryV4/socialRelations").SocialRelation; to: string; source: string; confidence?: number; note?: string; validFrom?:number }) {
     const { safeId } = this.getSessionPaths(sessionId);
     const state = this.getOrLoadSession(sessionId);
     const result = state.engine.registerNpcRelationship(input);
