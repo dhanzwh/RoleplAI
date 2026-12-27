@@ -2647,6 +2647,7 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
     // v4.9 selects the presentation contract before memory context and model generation.
     // A mode switch is persisted per session and remains active through ordinary in-world turns.
     let roleplayModeResolution: ReturnType<typeof memoryV4Manager.resolveRoleplayMode> | null = null;
+    let memoryV4Result: MemoryV4TurnResult | null = null;
 
     // v4.4 runs in shadow mode by default. Switch memory-block injection only via memoryV4PromptMode="v4".
     if (settings?.enableMemoryV4 !== false) {
@@ -2660,7 +2661,6 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
           console.log(`[ROLEPLAY MODE v4.9] Session ${sessionId || "default"} switched to ${roleplayModeResolution.profile.genre}/${roleplayModeResolution.profile.purpose} (${roleplayModeResolution.profile.formatId}).`);
         }
 
-        let memoryV4Result: MemoryV4TurnResult | null = null;
         memoryV4Result = await memoryV4Manager.buildContextForTurn({
           sessionId: sessionId || "default",
           query: latestUserMsg,
