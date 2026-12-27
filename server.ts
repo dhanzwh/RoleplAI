@@ -2274,11 +2274,17 @@ SANGAT PENTING:
       console.log(`[ROLEPLAY GROUNDING] Injected free maps (${groundingResult.places.length} places${groundingResult.route ? ", route" : ""}) & web search (${groundingResult.searchResults.length} snippets) in ${groundingResult.durationMs}ms.`);
     }
 
-    // v4.4 source ingestion: exact user text is stored under a stable host message ID.
-    // The engine source-scoped ingest operation makes retries and edits idempotent.
+    // v4.4 source ingestion: batch the supplied conversation history and current user turn.
+    // Stable IDs make this backfill idempotent while one snapshot write keeps disk I/O bounded.
     if (settings?.enableMemoryV4 !== false) {
-      // Idempotently backfill history supplied with this request.
-      // Stable message IDs take precedence; deterministic positions are the fallback.
+      const memoryTurnInputs: Array<{
+        id: string;
+        sourceType: "user-turn" | "assistant-turn";
+        sourceRevision: string;
+        text: string;
+        reviewStatus: "candidate";
+        confidence: number;
+      }> = [];
       priorHistory.forEach((message, index) => {
         if (!message?.text?.trim()) return;
         const role = message.role === "model" ? "assistant" : "user";
@@ -2295,25 +2301,17 @@ SANGAT PENTING:
             sourceKey = "prologue:" + (message.id || position);
           }
         }
-        const sourceId = "turn:" + role + ":" + sourceKey;
-        try {
-          memoryV4Manager.ingestSourceMessage(sessionId || "default", {
-            id: sourceId,
-            sourceType: role === "assistant" ? "assistant-turn" : "user-turn",
-            sourceRevision: crypto.createHash("sha256").update(message.text).digest("hex"),
-            text: message.text,
-            reviewStatus: "candidate",
-            confidence: 0.65,
-          });
-        } catch (ingestErr) {
-          console.warn("[MEMORY V4.4] Historical turn ingestion skipped:", ingestErr);
-        }
+        memoryTurnInputs.push({
+          id: "turn:" + role + ":" + sourceKey,
+          sourceType: role === "assistant" ? "assistant-turn" : "user-turn",
+          sourceRevision: crypto.createHash("sha256").update(message.text).digest("hex"),
+          text: message.text,
+          reviewStatus: "candidate",
+          confidence: 0.65,
+        });
       });
-    }
-
-    if (settings?.enableMemoryV4 !== false && latestUserSourceId && latestUserMsg.trim()) {
-      try {
-        memoryV4Manager.ingestSourceMessage(sessionId || "default", {
+      if (latestUserSourceId && latestUserMsg.trim()) {
+        memoryTurnInputs.push({
           id: latestUserSourceId,
           sourceType: "user-turn",
           sourceRevision: latestUserSourceRevision,
@@ -2321,8 +2319,13 @@ SANGAT PENTING:
           reviewStatus: "candidate",
           confidence: 0.65,
         });
+      }
+      try {
+        if (memoryTurnInputs.length) {
+          memoryV4Manager.ingestSourceMessages(sessionId || "default", memoryTurnInputs);
+        }
       } catch (ingestErr) {
-        console.warn("[MEMORY V4.4] User turn ingestion skipped:", ingestErr);
+        console.warn("[MEMORY V4.4] Conversation turn ingestion skipped:", ingestErr);
       }
     }
 
