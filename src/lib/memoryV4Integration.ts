@@ -77,7 +77,7 @@ export interface MemoryV4BackupEntry {
 
 export interface MemoryV4SessionStatus {
   sessionId: string;
-  engineVersion: "4.4";
+  engineVersion: "4.5";
   snapshotSchemaVersion: 3;
   recordsCount: number;
   revision: number;
