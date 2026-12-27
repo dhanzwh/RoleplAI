@@ -31,7 +31,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import type { Chunk } from "./memoryV4/lorebookSearch";
-import type { MemoryIngestInput, MemoryReviewStatus } from "./memoryV4/memoryIntelligence";
+import type { MemoryIngestInput, MemoryRecord, MemoryReviewStatus } from "./memoryV4/memoryIntelligence";
 import type { StoryTimeAnchorInput } from "./memoryV4/relativeStoryTime";
 import {
   RoleplayMemoryEngine,
@@ -604,6 +604,11 @@ export class MemoryV4HostManager {
     return { removedCount, revision: state.engine.currentRevision };
   }
 
+  /** Lists source-backed records for the host candidate-review surface. */
+  public listMemoryRecords(sessionId: string, filters?: { sourceId?: string; reviewStatus?: MemoryReviewStatus }): MemoryRecord[] {
+    const state = this.getOrLoadSession(sessionId);
+    return state.engine.list(filters?.sourceId).filter((record) => !filters?.reviewStatus || record.reviewStatus === filters.reviewStatus);
+  }
   /** Explicitly changes one source-backed memory candidate review state. */
   public reviewMemoryRecord(sessionId: string, recordId: string, reviewStatus: MemoryReviewStatus): void {
     const { safeId } = this.getSessionPaths(sessionId);
