@@ -34,7 +34,7 @@ import type { Chunk } from "./memoryV4/lorebookSearch";
 import { createNpcProfileCandidatesFromLorebook } from "./memoryV4/npcProfile";
 import type { NpcProfileEvolution, NpcProfileReviewStatus } from "./memoryV4/npcProfile";
 import type { WorldEntityInput, WorldFactInput, WorldReviewStatus } from "./memoryV4/temporalWorldState";
-import type { KnowledgeEvent } from "./memoryV4/knowledgeGraph";
+import type { KnowledgeEvent, KnowledgeUtteranceInput } from "./memoryV4/knowledgeGraph";
 import type { MemoryIngestInput, MemoryRecord, MemoryReviewStatus } from "./memoryV4/memoryIntelligence";
 import type { StoryTimeAnchorInput } from "./memoryV4/relativeStoryTime";
 import {
@@ -734,6 +734,10 @@ export class MemoryV4HostManager {
   public registerKnowledgeCharacter(sessionId:string,input:{id:string;name:string;aliases?:string[];age?:string;role?:string;relationships?:string[];facts?:string[];source?:string;confidence?:number}) {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.knowledge.registerCharacter(input); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public recordKnowledgeUtterance(sessionId:string,input:Omit<KnowledgeUtteranceInput,'time'> & {time:string|number}):KnowledgeEvent {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.recordKnowledgeUtterance(input); this.persistSnapshot(safeId,state.engine); return result;
   }
   public recordKnowledgeWitness(sessionId:string,input:{eventId:string;characterId:string;factIds?:string[]}) {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
