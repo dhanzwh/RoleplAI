@@ -38,6 +38,7 @@ import {
   RoleplayMemoryEngine,
   type LegacyMemoryEngineSnapshot,
   type LegacyV2MemoryEngineSnapshot,
+  type LegacyV3MemoryEngineSnapshot,
   type MemoryContextOptions,
   type MemoryContextResult,
   type MemoryEngineSnapshot,
@@ -55,6 +56,7 @@ import { estimateTokenCount } from "./tokenUtils";
 /** Supported persisted campaign snapshot union for backward-compatible restores. */
 export type AnyMemoryV4Snapshot =
   | MemoryEngineSnapshot
+  | LegacyV3MemoryEngineSnapshot
   | LegacyV2MemoryEngineSnapshot
   | LegacyMemoryEngineSnapshot;
 
