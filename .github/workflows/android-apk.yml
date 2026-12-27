@@ -1,0 +1,106 @@
+name: Android APK
+
+on:
+  pull_request:
+    paths:
+      - "android-app/**"
+      - "scripts/build-android-runtime.mjs"
+      - "scripts/fetch-libnode-android.sh"
+      - "server.ts"
+      - "src/lib/memoryV4Integration.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/android-apk.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android-app/**"
+      - "scripts/build-android-runtime.mjs"
+      - "scripts/fetch-libnode-android.sh"
+      - "server.ts"
+      - "src/lib/memoryV4Integration.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/android-apk.yml"
+    tags:
+      - "android-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Android release version"
+        required: true
+        default: "0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out RoleplAI
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and CMake
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;26.3.11579264" "cmake;3.22.1"
+
+      - name: Install RoleplAI dependencies
+        run: npm ci
+
+      - name: Build the original backend and web source bundle
+        run: npm run build
+
+      - name: Stage the embedded Node backend
+        run: npm run build:android-runtime
+
+      - name: Fetch pinned Node.js mobile runtime
+        run: bash scripts/fetch-libnode-android.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build installable arm64 APK
+        run: |
+          VERSION="${{ github.event.inputs.version || '0.1.0' }}"
+          gradle -p android-app --no-daemon --stacktrace -ProleplaiVersion="$VERSION" assembleDebug
+          mkdir -p release
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk "release/RoleplAI-${VERSION}-arm64-debug.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RoleplAI-Android-arm64
+          path: release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/android-v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('android-v{0}', github.event.inputs.version) }}
+          name: RoleplAI Android v${{ github.event.inputs.version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          generate_release_notes: true
+          files: release/*.apk
