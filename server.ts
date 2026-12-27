@@ -973,6 +973,24 @@ SANGAT PENTING:
     }
   });
 
+  app.get("/api/memory-v4/:sessionId/records", (req, res) => {
+    try {
+      const sourceId = typeof req.query.sourceId === "string" ? req.query.sourceId : undefined;
+      const statusValue = typeof req.query.reviewStatus === "string" ? req.query.reviewStatus : undefined;
+      const allowed = new Set(["candidate", "accepted", "disputed", "rejected", "archived"]);
+      if (statusValue && !allowed.has(statusValue)) {
+        return res.status(400).json({ success: false, error: "Invalid reviewStatus" });
+      }
+      const records = memoryV4Manager.listMemoryRecords(req.params.sessionId, {
+        sourceId,
+        reviewStatus: statusValue as "candidate" | "accepted" | "disputed" | "rejected" | "archived" | undefined,
+      });
+      return res.json({ success: true, records });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
   // v4.4 source lifecycle hooks for host edit/delete/rewind and candidate review UI.
   app.post("/api/memory-v4/:sessionId/source/remove", (req, res) => {
     try {
