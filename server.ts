@@ -1154,6 +1154,30 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
       return res.json({success:true,character});
     } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
   });
+  app.post("/api/memory-v4/:sessionId/npc-knowledge/events", (req,res) => {
+    try {
+      const body=req.body||{};
+      const storyTimeValid=(typeof body.time==="number"&&Number.isFinite(body.time))||(typeof body.time==="string"&&Number.isFinite(Date.parse(body.time)));
+      if(typeof body.id!=="string"||typeof body.title!=="string"||!storyTimeValid) return res.status(400).json({success:false,error:"id, title, and a parseable fictional story timestamp are required"});
+      const event=memoryV4Manager.registerKnowledgeEvent(req.params.sessionId,{
+        id:body.id,
+        title:body.title,
+        summary:typeof body.summary==="string"?body.summary:undefined,
+        time:body.time,
+        place:typeof body.place==="string"?body.place:undefined,
+        participantIds:Array.isArray(body.participantIds)?body.participantIds:undefined,
+        witnessedBy:Array.isArray(body.witnessedBy)?body.witnessedBy:undefined,
+        toldTo:Array.isArray(body.toldTo)?body.toldTo:undefined,
+        facts:Array.isArray(body.facts)?body.facts:undefined,
+        visibility:body.visibility==="public"?"public":"private",
+        sourceChunkIds:Array.isArray(body.sourceChunkIds)?body.sourceChunkIds:undefined,
+        factIds:Array.isArray(body.factIds)?body.factIds:undefined,
+        source:typeof body.source==="string"?body.source:undefined,
+      });
+      return res.json({success:true,event});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+
   app.post("/api/memory-v4/:sessionId/npc-knowledge/utterance", (req,res) => {
     try {
       const body=req.body||{};
@@ -1199,21 +1223,24 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
   app.post("/api/memory-v4/:sessionId/npc-knowledge/report", (req,res) => {
     try {
       const body=req.body||{};
-      if(typeof body.id!=="string"||typeof body.reporterId!=="string"||typeof body.recipientId!=="string"||typeof body.knowledgeId!=="string"||typeof body.evidence!=="string") return res.status(400).json({success:false,error:"id, reporterId, recipientId, knowledgeId and evidence are required"});
+      const storyTimeValid=(typeof body.time==="number"&&Number.isFinite(body.time))||(typeof body.time==="string"&&Number.isFinite(Date.parse(body.time)));
+      if(typeof body.id!=="string"||typeof body.reporterId!=="string"||typeof body.recipientId!=="string"||typeof body.knowledgeId!=="string"||typeof body.evidence!=="string"||!storyTimeValid) return res.status(400).json({success:false,error:"id, reporterId, recipientId, knowledgeId, evidence and a parseable fictional story time are required"});
       return res.json({success:true,event:memoryV4Manager.recordKnowledgeReport(req.params.sessionId,body)});
     } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
   });
   app.post("/api/memory-v4/:sessionId/npc-knowledge/rumor", (req,res) => {
     try {
       const body=req.body||{};
-      if(typeof body.id!=="string"||typeof body.recipientId!=="string"||typeof body.claim!=="string") return res.status(400).json({success:false,error:"id, recipientId and claim are required"});
+      const storyTimeValid=(typeof body.time==="number"&&Number.isFinite(body.time))||(typeof body.time==="string"&&Number.isFinite(Date.parse(body.time)));
+      if(typeof body.id!=="string"||typeof body.recipientId!=="string"||typeof body.claim!=="string"||!storyTimeValid) return res.status(400).json({success:false,error:"id, recipientId, claim and a parseable fictional story time are required"});
       return res.json({success:true,event:memoryV4Manager.recordKnowledgeRumor(req.params.sessionId,body)});
     } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
   });
   app.post("/api/memory-v4/:sessionId/npc-knowledge/inference", (req,res) => {
     try {
       const body=req.body||{};
-      if(typeof body.id!=="string"||typeof body.characterId!=="string"||typeof body.claim!=="string"||!Array.isArray(body.basedOnKnowledgeIds)||typeof body.evidence!=="string") return res.status(400).json({success:false,error:"id, characterId, claim, basedOnKnowledgeIds and evidence are required"});
+      const storyTimeValid=(typeof body.time==="number"&&Number.isFinite(body.time))||(typeof body.time==="string"&&Number.isFinite(Date.parse(body.time)));
+      if(typeof body.id!=="string"||typeof body.characterId!=="string"||typeof body.claim!=="string"||!Array.isArray(body.basedOnKnowledgeIds)||typeof body.evidence!=="string"||!storyTimeValid) return res.status(400).json({success:false,error:"id, characterId, claim, basedOnKnowledgeIds, evidence and a parseable fictional story time are required"});
       return res.json({success:true,event:memoryV4Manager.recordKnowledgeInference(req.params.sessionId,body)});
     } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
   });
