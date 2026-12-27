@@ -31,6 +31,8 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import type { Chunk } from "./memoryV4/lorebookSearch";
+import type { MemoryIngestInput } from "./memoryV4/memoryIntelligence";
+import type { StoryTimeAnchorInput } from "./memoryV4/relativeStoryTime";
 import {
   RoleplayMemoryEngine,
   type LegacyMemoryEngineSnapshot,
@@ -75,7 +77,7 @@ export interface MemoryV4BackupEntry {
 
 export interface MemoryV4SessionStatus {
   sessionId: string;
-  engineVersion: "4.0";
+  engineVersion: "4.4";
   snapshotSchemaVersion: 3;
   recordsCount: number;
   revision: number;
@@ -109,6 +111,7 @@ export interface MemoryV4TurnOptions {
   query: string;
   lorebook?: string;
   recentMessages?: Array<{ role: "user" | "model"; text: string }>;
+  storyTimeAnchor?: StoryTimeAnchorInput;
   strictKnowledge?: boolean;
   perspectiveCharacterIds?: string[];
   activeSpeakerIds?: string[];
@@ -567,6 +570,45 @@ export class MemoryV4HostManager {
   }
 
   /**
+   * Ingests one immutable source turn under a stable host-provided ID.
+   * Re-ingesting the same ID replaces its derived segments, making retries and
+   * edits idempotent without rewriting the original source text.
+   */
+  public ingestSourceMessage(
+    sessionId: string,
+    input: MemoryIngestInput
+  ): { recordsCount: number; revision: number; sourceId: string } {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    const result = state.engine.ingest(input);
+    this.persistSnapshot(safeId, state.engine);
+    return {
+      recordsCount: result.records.length,
+      revision: state.engine.currentRevision,
+      sourceId: input.id,
+    };
+  }
+
+  /**
+   * Removes every derived segment for one exact source message. This is the
+   * host's rewind/delete hook; unrelated messages and episode records survive.
+   */
+  public removeSourceMessage(
+    sessionId: string,
+    sourceId: string
+  ): { removedCount: number; revision: number } {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    const records = state.engine.list(sourceId);
+    let removedCount = 0;
+    for (const record of records) {
+      if (state.engine.remove(record.id)) removedCount++;
+    }
+    if (removedCount > 0) this.persistSnapshot(safeId, state.engine);
+    return { removedCount, revision: state.engine.currentRevision };
+  }
+
+  /**
    * Builds bounded v4.0 roleplay context (memories, episodes, optional causal
    * recall, country locks, and character voice directives) for one chat turn.
    * Uses `AndroidColbertSemanticAdapter` when both a native bridge and loaded
@@ -595,6 +637,7 @@ export class MemoryV4HostManager {
       includeSourceLabels: true,
       includeStoryTime: true,
       includeEpisodes: true,
+      storyTimeAnchor: input.storyTimeAnchor,
       recallFromEpisodeId: input.includeCausalRecall ? input.recallFromEpisodeId : undefined,
     };
 
@@ -730,7 +773,7 @@ export class MemoryV4HostManager {
 
     return {
       sessionId: safeId,
-      engineVersion: "4.0",
+      engineVersion: "4.4",
       snapshotSchemaVersion: 3,
       recordsCount: state.engine.size,
       revision: state.engine.currentRevision,
