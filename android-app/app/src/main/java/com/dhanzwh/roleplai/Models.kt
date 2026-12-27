@@ -51,18 +51,19 @@ data class AppSettings(
     val apiProvider: String = "gemini",
     val apiKey: String = "",
     val openRouterApiKey: String = "",
-    val model: String = "gemini-2.5-flash",
+    val model: String = "gemini-3.8-flash",
+    val systemPrompt: String = "Anda adalah asisten AI yang membantu dan ramah.",
     val temperature: Double = 0.9,
     val topP: Double = 0.95,
     val topK: Int = 40,
     val maxOutputTokens: Int = 4096,
-    val maxContextTokens: Int = 65536,
-    val thinkingEnabled: Boolean = true,
-    val thinkingLevel: String = "HIGH",
+    val maxContextTokens: Int = 0,
+    val thinkingEnabled: Boolean = false,
+    val thinkingLevel: String = "LOW",
     val safetyFilter: Boolean = true,
-    val nsfwVulgarity: Boolean = true,
+    val nsfwVulgarity: Boolean = false,
     val recentChatShare: Int = 40,
-    val autoSummarize: Boolean = true,
+    val autoSummarize: Boolean = false,
     val summaryMaxTokens: Int = 4096,
     val enableMemoryV4: Boolean = true,
     val memoryV4StrictKnowledge: Boolean = true,
@@ -79,8 +80,8 @@ data class AppSettings(
     val embeddingApiKey: String = "",
     val huggingfaceApiKey: String = "",
     val huggingfaceModel: String = "google/embeddinggemma-300m",
-    val enableWebSearchGrounding: Boolean = false,
-    val enableMapsGrounding: Boolean = false,
+    val enableWebSearchGrounding: Boolean = true,
+    val enableMapsGrounding: Boolean = true,
     val ttsModel: String = "gemini-3.8-flash-lite-tts",
     val ttsEnabled: Boolean = true,
     val ttsVoice: String = "Kore",
@@ -93,6 +94,7 @@ data class AppSettings(
         put("apiKey", apiKey)
         put("openRouterApiKey", openRouterApiKey)
         put("model", model)
+        put("systemPrompt", systemPrompt)
         put("temperature", temperature)
         put("topP", topP)
         put("topK", topK)

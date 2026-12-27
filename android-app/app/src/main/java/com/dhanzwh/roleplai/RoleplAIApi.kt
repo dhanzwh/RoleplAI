@@ -35,7 +35,7 @@ internal class RoleplAIApi {
         }
         val payload = JSONObject()
             .put("messages", messages)
-            .put("settings", settings.toServerJson())
+            .put("settings", settings.copy(systemPrompt = session.systemPrompt.ifBlank { settings.systemPrompt }).toServerJson())
             .put("sessionId", session.id)
             .put("lorebook", session.lorebook)
             .put("lorebookHash", "0")
@@ -94,21 +94,45 @@ internal class RoleplAIApi {
             )
         }
 
-    suspend fun summarize(
+    suspend fun summarizeAndIndex(
         backend: BackendStatus.Ready,
-        text: String,
+        message: RoleplayMessage,
         session: RoleplaySession,
         settings: AppSettings
-    ): String = withContext(Dispatchers.IO) {
+    ): Pair<String, String> = withContext(Dispatchers.IO) {
         val messages = JSONArray()
-        session.messages.forEach { messages.put(JSONObject().put("role", it.role).put("text", it.text)) }
-        val payload = JSONObject()
-            .put("text", text)
-            .put("settings", settings.toServerJson())
-            .put("context", session.systemPrompt)
-            .put("lorebook", session.lorebook)
-            .put("messages", messages)
-        post(backend, "/api/summarize", payload).optString("summary")
+        session.messages.forEach { messages.put(JSONObject().put("role", it.role).put("text", it.text).put("id", it.id)) }
+        val effectiveSettings = settings.copy(systemPrompt = session.systemPrompt.ifBlank { settings.systemPrompt })
+        val result = post(
+            backend,
+            "/api/summarize",
+            JSONObject()
+                .put("text", message.text)
+                .put("settings", effectiveSettings.toServerJson())
+                .put("context", effectiveSettings.systemPrompt)
+                .put("lorebook", session.lorebook)
+                .put("messages", messages)
+                .put("sourceBubbleId", message.id)
+        )
+        val summary = result.optString("summary")
+        if (summary.isBlank()) throw IOException("The summarizer returned an empty memory summary.")
+        val timestamp = java.time.Instant.ofEpochMilli(message.createdAt).toString()
+        val entry = "\\n\\n## ${message.id} • ${session.characterName.ifBlank { session.name }} • ${timestamp}\\n${summary}"
+        val updatedLorebook = session.lorebook.trimEnd() + entry
+        post(
+            backend,
+            "/api/lorebook/incremental-summary",
+            JSONObject()
+                .put("sessionId", session.id)
+                .put("newSummaryEntry", entry)
+                .put("fullUpdatedLorebook", updatedLorebook)
+                .put("sourceBubbleId", message.id)
+                .put("summaryText", summary)
+                .put("timestamp", timestamp)
+                .put("characterName", session.characterName.ifBlank { session.name })
+                .put("settings", effectiveSettings.toServerJson())
+        )
+        summary to updatedLorebook
     }
 
     suspend fun tts(backend: BackendStatus.Ready, text: String, settings: AppSettings): ByteArray =
