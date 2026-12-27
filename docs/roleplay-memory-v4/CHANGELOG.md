@@ -2,7 +2,7 @@
 
 - Synced canonical temporal world, NPC profile, social relationship, knowledge, retrieval, and memory orchestration modules from the engine repository.
 - Added session APIs for evolving world entities/facts, project phase activation/supersession, NPC personality evolution review, and relationship start/end history.
-- Added NPC knowledge APIs for explicit witnesses, direct telling, reports, rumors, and inferences.
+- Added timestamped NPC event and utterance registration, plus explicit witnesses, tellings, reports, rumors, and inferences. Historical knowledge access checks source-time validity and blocks future/undated private grants.
 - Upgraded persisted campaign snapshot validation and migration to v5 with pre-migration backups for older sessions.
 - Passed fictional story-time anchors, selected world entity IDs, active speaker IDs, and private knowledge perspectives into context construction separately.
 - Added app integration documentation. No live campaign facts are seeded automatically, and no lorebook source bytes are rewritten.
