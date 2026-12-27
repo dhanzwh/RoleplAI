@@ -2309,10 +2309,6 @@ SANGAT PENTING:
           console.warn("[MEMORY V4.4] Historical turn ingestion skipped:", ingestErr);
         }
       });
-        } catch (ingestErr) {
-          console.warn("[MEMORY V4.4] Historical turn ingestion skipped:", ingestErr);
-        }
-      });
     }
 
     if (settings?.enableMemoryV4 !== false && latestUserSourceId && latestUserMsg.trim()) {
