@@ -459,7 +459,7 @@ private fun SettingsScreen(settings: AppSettings, onSave: (AppSettings) -> Unit)
     var memoryV4 by remember(settings) { mutableStateOf(settings.enableMemoryV4) }
     var thinking by remember(settings) { mutableStateOf(settings.thinkingEnabled) }
     var autoSummary by remember(settings) { mutableStateOf(settings.autoSummarize) }
-    var tts by remember(settings) { mutableStateOf(true) }
+    var tts by remember(settings) { mutableStateOf(settings.ttsEnabled) }
     var revealKey by remember { mutableStateOf(false) }
     var providerMenu by remember { mutableStateOf(false) }
 
@@ -544,6 +544,7 @@ private fun SettingsScreen(settings: AppSettings, onSave: (AppSettings) -> Unit)
                         maxContextTokens = contextTokens.toIntOrNull()?.coerceIn(1024, 1_000_000) ?: settings.maxContextTokens,
                         geminiEmbeddingModel = embeddingModel.trim().ifBlank { settings.geminiEmbeddingModel },
                         embeddingModel = embeddingModel.trim().ifBlank { settings.embeddingModel },
+                        ttsEnabled = tts,
                         ttsVoice = ttsVoice.trim().ifBlank { settings.ttsVoice },
                         enableMemoryV4 = memoryV4,
                         thinkingEnabled = thinking,

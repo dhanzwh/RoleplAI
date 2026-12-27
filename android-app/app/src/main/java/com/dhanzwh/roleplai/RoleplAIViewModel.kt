@@ -1,6 +1,8 @@
 package com.dhanzwh.roleplai
 
 import android.app.Application
+import android.content.Context
+import android.net.Uri
 import android.media.MediaPlayer
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
@@ -51,6 +53,14 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
         val session = RoleplaySession(name = name.ifBlank { "New story" })
         mutableState.update { it.copy(sessions = listOf(session) + it.sessions, activeSessionId = session.id, error = "") }
         persist(session)
+    }
+
+    fun importCharacterCard(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { TavernCardImporter.read(context, uri) } }
+                .onSuccess { card -> createFromCharacter(card) }
+                .onFailure { error -> mutableState.update { it.copy(error = error.message ?: "Character card import failed.") } }
+        }
     }
 
     fun createFromCharacter(card: CharacterCard) {

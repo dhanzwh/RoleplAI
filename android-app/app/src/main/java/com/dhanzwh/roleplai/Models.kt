@@ -82,6 +82,7 @@ data class AppSettings(
     val enableWebSearchGrounding: Boolean = false,
     val enableMapsGrounding: Boolean = false,
     val ttsModel: String = "gemini-3.8-flash-lite-tts",
+    val ttsEnabled: Boolean = true,
     val ttsVoice: String = "Kore",
     val ttsPitch: String = "adult",
     val volume: Double = 1.0,
