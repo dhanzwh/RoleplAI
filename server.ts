@@ -23,7 +23,7 @@ import {
   GEMINI_EMBEDDING_SAFE_BATCH_TOKENS,
   GEMINI_EMBEDDING_MAX_TOKENS_PER_REQUEST 
 } from "./src/lib/tokenUtils";
-import { resolveStoryTimestamp } from "./src/lib/storyTimestamp";
+import { resolveStoryTimestamp, extractStoryTimestampFromText } from "./src/lib/storyTimestamp";
 import { gatherRoleplayGroundingContext, type RoleplayGroundingResult } from "./src/lib/roleplayGrounding";
 import {
   memoryV4Manager,
@@ -2134,6 +2134,13 @@ SANGAT PENTING:
       priorHistory = rawMessages.slice(0, -1);
     }
 
+    const latestUserSourceId = lastUserIdx >= 0
+      ? "turn:user:" + (rawMessages[lastUserIdx]?.id || lastUserIdx)
+      : "";
+    const latestUserSourceRevision = latestUserMsg
+      ? crypto.createHash("sha256").update(latestUserMsg).digest("hex")
+      : "";
+
     const geminiApiKey = (!isOpenRouter && geminiKeys.length > 0)
       ? geminiKeys[0]
       : (mergeApiKeyStrings(settings?.apiKey, process.env.GEMINI_API_KEY) || "");
@@ -2222,14 +2229,49 @@ SANGAT PENTING:
       console.log(`[ROLEPLAY GROUNDING] Injected free maps (${groundingResult.places.length} places${groundingResult.route ? ", route" : ""}) & web search (${groundingResult.searchResults.length} snippets) in ${groundingResult.durationMs}ms.`);
     }
 
-    // Build Roleplay Memory Engine v4.0 context in parallel/alongside legacy lorebook memory.
-    // Original lorebook text is treated strictly as read-only source material.
+    // v4.4 source ingestion: exact user text is stored under a stable host message ID.
+    // The engine source-scoped ingest operation makes retries and edits idempotent.
+    if (latestUserSourceId && latestUserMsg.trim()) {
+      try {
+        memoryV4Manager.ingestSourceMessage(sessionId || "default", {
+          id: latestUserSourceId,
+          sourceType: "user-turn",
+          sourceRevision: latestUserSourceRevision,
+          text: latestUserMsg,
+          reviewStatus: "candidate",
+          confidence: 0.65,
+        });
+      } catch (ingestErr) {
+        console.warn("[MEMORY V4.4] User turn ingestion skipped:", ingestErr);
+      }
+    }
+
+    // Only an explicit fictional timestamp can become the scene anchor.
+    // Never pass the storyTimestamp fallback clock into the engine as story time.
+    let storyTimeAnchor: { date: string; timeZone: string } | undefined;
+    const timeCandidates = [latestUserMsg, ...priorHistory.slice().reverse().map((m) => m.text)];
+    for (const candidate of timeCandidates) {
+      const parsed = extractStoryTimestampFromText(candidate || "");
+      if (parsed && parsed.source === "response_explicit") {
+        storyTimeAnchor = {
+          date: parsed.year + "-" + parsed.month + "-" + parsed.day,
+          timeZone: typeof settings?.memoryV4StoryTimeZone === "string" && settings.memoryV4StoryTimeZone.trim()
+            ? settings.memoryV4StoryTimeZone.trim()
+            : "Asia/Jakarta",
+        };
+        break;
+      }
+    }
+
+    // v4.4 runs in shadow mode by default. Switch prompt injection only via memoryV4PromptMode="v4".
     let memoryV4Result: MemoryV4TurnResult | null = null;
     if (settings?.enableMemoryV4 !== false) {
       try {
         memoryV4Result = await memoryV4Manager.buildContextForTurn({
           sessionId: sessionId || "default",
           query: latestUserMsg,
+          recentMessages: priorHistory.map((m) => ({ role: m.role, text: m.text })),
+          storyTimeAnchor,
           lorebook: hasRawLorebook ? lorebook : undefined,
           strictKnowledge: Boolean(settings?.memoryV4StrictKnowledge),
           perspectiveCharacterIds: settings?.memoryV4PerspectiveIds,
@@ -2283,12 +2325,13 @@ SANGAT PENTING:
     let finalSystemPrompt = systemInstructionsBlock.trim();
 
     // 2. Pinned essentials
-    if (memoryResult.pinnedEssentialsText && memoryResult.pinnedEssentialsText.trim()) {
+    const useV4Prompt = settings?.memoryV4PromptMode === "v4" && Boolean(memoryV4Result);
+    if (!useV4Prompt && memoryResult.pinnedEssentialsText && memoryResult.pinnedEssentialsText.trim()) {
       finalSystemPrompt += (finalSystemPrompt ? "\n\n" : "") + `[PINNED ESSENTIALS / ATURAN INTI & KARAKTER]:\n${memoryResult.pinnedEssentialsText.trim()}`;
     }
 
-    // 3. Retrieved memories (canon) - placed last in system prompt so best-ranked chunk sits directly above chat
-    if (memoryResult.retrievedMemoriesText && memoryResult.retrievedMemoriesText.trim()) {
+    // Never inject both legacy retrieved memories and the v4 memory block into one prompt.
+    if (!useV4Prompt && memoryResult.retrievedMemoriesText && memoryResult.retrievedMemoriesText.trim()) {
       finalSystemPrompt += (finalSystemPrompt ? "\n\n" : "") + memoryResult.retrievedMemoriesText.trim();
     }
 
@@ -2298,8 +2341,8 @@ SANGAT PENTING:
     }
 
     // 3.6 Roleplay Memory Engine v4.0 (episodes, country lock, causal recall, character voice)
-    if (memoryV4Result && memoryV4Result.promptBlock) {
-      finalSystemPrompt += (finalSystemPrompt ? "\n\n" : "") + `[ROLEPLAY MEMORY ENGINE v4.0]:\n${memoryV4Result.promptBlock}`;
+    if (useV4Prompt && memoryV4Result?.promptBlock) {
+      finalSystemPrompt += (finalSystemPrompt ? "\n\n" : "") + `[ROLEPLAY MEMORY ENGINE v4.4]:\n${memoryV4Result.promptBlock}`;
     }
 
     // 4 & 5. Recent chat history + User's new message
@@ -3362,6 +3405,24 @@ SANGAT PENTING:
             canContinue: true
           }
         }) + "\n");
+      }
+
+      // v4.4: persist only a completed non-empty assistant turn.
+      // A retry for the same user message replaces the same source ID.
+      if (latestUserSourceId && accumulatedText.trim() && streamCompletedSuccessfully) {
+        try {
+          const assistantSourceId = "turn:assistant:" + (rawMessages[lastUserIdx]?.id || lastUserIdx);
+          memoryV4Manager.ingestSourceMessage(sessionId || "default", {
+            id: assistantSourceId,
+            sourceType: "assistant-turn",
+            sourceRevision: crypto.createHash("sha256").update(accumulatedText).digest("hex"),
+            text: accumulatedText,
+            reviewStatus: "candidate",
+            confidence: 0.65,
+          });
+        } catch (ingestErr) {
+          console.warn("[MEMORY V4.4] Assistant turn ingestion skipped:", ingestErr);
+        }
       }
 
       // 5. POST-GENERATION v4.0 VALIDATION (non-destructive; never edits generated text)
