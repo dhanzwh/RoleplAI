@@ -108,8 +108,9 @@ class PersistentVectorCache {
   private saveTimeout: NodeJS.Timeout | null = null;
 
   constructor() {
-    const primaryPath = path.join(process.cwd(), "tavern_vector_cache.json");
-    const tmpPath = path.join(os.tmpdir(), "tavern_gemini_vector_cache.json");
+    const dataRoot = process.env.ROLEPLAI_DATA_DIR || process.cwd();
+    const primaryPath = path.join(dataRoot, "tavern_vector_cache.json");
+    const tmpPath = path.join(dataRoot, "tavern_gemini_vector_cache.json");
     
     try {
       if (fs.existsSync(primaryPath)) {
@@ -161,7 +162,7 @@ class PersistentVectorCache {
       if (fs.existsSync(this.cacheFilePath)) {
         fs.writeFileSync(this.cacheFilePath, "{}");
       }
-      const tmpPath = path.join(os.tmpdir(), "tavern_gemini_vector_cache.json");
+      const tmpPath = path.join(process.env.ROLEPLAI_DATA_DIR || os.tmpdir(), "tavern_gemini_vector_cache.json");
       if (fs.existsSync(tmpPath)) {
         fs.writeFileSync(tmpPath, "{}");
       }
@@ -173,7 +174,7 @@ class PersistentVectorCache {
       const pathsToTry = [
         this.cacheFilePath,
         path.join(process.cwd(), "tavern_vector_cache.json"),
-        path.join(os.tmpdir(), "tavern_gemini_vector_cache.json")
+        path.join(process.env.ROLEPLAI_DATA_DIR || os.tmpdir(), "tavern_gemini_vector_cache.json")
       ];
 
       for (const p of pathsToTry) {
@@ -380,7 +381,9 @@ function resolveThinkingLevelEnum(level: string | undefined, modelName: string |
 async function startServer() {
   const app = express();
   const isProduction = process.env.NODE_ENV === "production";
-  const PORT = isProduction ? (process.env.PORT ? parseInt(process.env.PORT, 10) : 3000) : 3000;
+  const isMobileRuntime = process.env.ROLEPLAI_MOBILE === "1";
+  const PORT = isMobileRuntime ? 0 : (isProduction ? (process.env.PORT ? parseInt(process.env.PORT, 10) : 3000) : 3000);
+  const HOST = isMobileRuntime ? "127.0.0.1" : "0.0.0.0";
 
   app.use(express.json({ limit: "50mb" }));
 
@@ -4113,7 +4116,7 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
   // Supports instant cross-platform, cross-device, and cross-browser real-time sync
   // Uses os.tmpdir() to prevent Vite / tsx file watchers from restarting the server/refreshing
   // ==========================================
-  const SYNC_DIR = path.join(os.tmpdir(), "aistudio_sync");
+  const SYNC_DIR = path.join(process.env.ROLEPLAI_DATA_DIR || os.tmpdir(), "aistudio_sync");
   
   // Create sync directory if it doesn't exist
   try {
@@ -5204,12 +5207,14 @@ Kembalikan JSON dengan struktur persis:
         return next(err);
       }
     });
-  } else {
+  } else if (!isMobileRuntime) {
     const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
     app.get("*", (req, res) => {
       res.sendFile(path.join(distPath, "index.html"));
     });
+  } else {
+    app.use((req, res) => res.status(404).json({ error: "Route not found in native Android client" }));
   }
 
   let portRetryCount = 0;
@@ -5221,15 +5226,24 @@ Kembalikan JSON dengan struktur persis:
         try {
           server.close();
         } catch (_) {}
-        server.listen(PORT, "0.0.0.0");
+        server.listen(PORT, HOST);
       }, 300);
     } else {
       console.error("[SERVER ERROR]", err);
     }
   });
 
-  server.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on port ${PORT}`);
+  server.listen(PORT, HOST, () => {
+    const address = server.address();
+    const actualPort = address && typeof address !== "string" ? address.port : PORT;
+    console.log(`Server running on ${HOST}:${actualPort}`);
+    if (isMobileRuntime && process.env.ROLEPLAI_READY_FILE && actualPort) {
+      try {
+        fs.writeFileSync(process.env.ROLEPLAI_READY_FILE, String(actualPort));
+      } catch (readyError) {
+        console.error("[ANDROID] Could not publish local API port:", readyError);
+      }
+    }
   });
 
   let isShuttingDown = false;
