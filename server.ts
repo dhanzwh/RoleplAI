@@ -2237,7 +2237,20 @@ SANGAT PENTING:
       priorHistory.forEach((message, index) => {
         if (!message?.text?.trim()) return;
         const role = message.role === "model" ? "assistant" : "user";
-        const sourceId = "turn:" + role + ":" + (message.id || "history-" + index);
+        const absoluteIndex = rawMessages.indexOf(message);
+        const position = absoluteIndex >= 0 ? absoluteIndex : index;
+        let sourceKey = message.id || String(position);
+        if (role === "assistant") {
+          let parentUserIndex = position - 1;
+          while (parentUserIndex >= 0 && rawMessages[parentUserIndex]?.role !== "user") parentUserIndex--;
+          if (parentUserIndex >= 0) {
+            const parentUser = rawMessages[parentUserIndex];
+            sourceKey = parentUser?.id || String(parentUserIndex);
+          } else {
+            sourceKey = "prologue:" + (message.id || position);
+          }
+        }
+        const sourceId = "turn:" + role + ":" + sourceKey;
         try {
           memoryV4Manager.ingestSourceMessage(sessionId || "default", {
             id: sourceId,
@@ -2247,6 +2260,10 @@ SANGAT PENTING:
             reviewStatus: "candidate",
             confidence: 0.65,
           });
+        } catch (ingestErr) {
+          console.warn("[MEMORY V4.4] Historical turn ingestion skipped:", ingestErr);
+        }
+      });
         } catch (ingestErr) {
           console.warn("[MEMORY V4.4] Historical turn ingestion skipped:", ingestErr);
         }
