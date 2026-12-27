@@ -58,3 +58,8 @@ Semantic retrieval must never override hard identity or knowledge constraints.
 ## Status
 
 See [docs/INTEGRATION_SPEC.md](./docs/INTEGRATION_SPEC.md) for the detailed requirements, acceptance criteria, and known verification gaps.
+
+
+## v4.6 — NPC Identity & Relationship Continuity
+
+See [v4.6 NPC Identity](./V4.6_NPC_IDENTITY.md). The app exposes reviewable NPC profile and explicit relationship APIs and injects accepted profiles only for requested speaker perspectives. Existing voice and knowledge-isolation modules remain canonical.
