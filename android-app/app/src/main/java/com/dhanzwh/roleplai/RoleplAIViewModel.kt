@@ -205,7 +205,7 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
                     )
                     replaceSession(updated)
                 }
-                .onFailure { mutableState.update { it.copy(error = it.message ?: "Summary request failed.") } }
+                .onFailure { error -> mutableState.update { it.copy(error = error.message ?: "Summary request failed.") } }
         }
     }
 
@@ -257,7 +257,8 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
 
     private fun updateMessage(id: String, transform: (RoleplayMessage) -> RoleplayMessage) {
         mutableState.update { state ->
-            val session = state.activeSession ?: return@update state
+            val session = state.sessions.firstOrNull { candidate -> candidate.messages.any { it.id == id } }
+                ?: return@update state
             val updated = session.copy(
                 messages = session.messages.map { if (it.id == id) transform(it) else it },
                 updatedAt = System.currentTimeMillis()
@@ -287,10 +288,10 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
             player?.release()
             player = MediaPlayer().apply {
                 setDataSource(file.absolutePath)
-                setOnCompletionListener { it.release(); if (player === it) player = null }
+                setOnCompletionListener { completed -> completed.release(); if (player === completed) player = null }
                 setOnErrorListener { media, _, _ -> media.release(); player = null; true }
+                setOnPreparedListener { prepared -> prepared.start() }
                 prepareAsync()
-                setOnPreparedListener { it.start() }
             }
         }
     }

@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <string>
+#include <stdexcept>
 #include <vector>
 #include "node.h"
 
