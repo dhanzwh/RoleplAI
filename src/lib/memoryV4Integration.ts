@@ -739,7 +739,7 @@ export class MemoryV4HostManager {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.recordKnowledgeWitness(input.eventId,input.characterId,input.factIds ?? []); this.persistSnapshot(safeId,state.engine); return result;
   }
-  public recordKnowledgeTelling(sessionId:string,input:{fromCharacterId:string;toCharacterId:string;eventId:string;factIds?:string[];evidence?:string;viaEventId?:string}) {
+  public recordKnowledgeTelling(sessionId:string,input:{fromCharacterId:string;toCharacterId:string;eventId:string;viaEventId:string;factIds?:string[];evidence?:string}) {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.recordKnowledgeTelling(input.fromCharacterId,input.toCharacterId,input.eventId,input.factIds ?? [],input.evidence,input.viaEventId); this.persistSnapshot(safeId,state.engine); return result;
   }
