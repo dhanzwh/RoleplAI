@@ -43,6 +43,7 @@ import {
   type LegacyV2MemoryEngineSnapshot,
   type LegacyV3MemoryEngineSnapshot,
   type LegacyV4MemoryEngineSnapshot,
+  type LegacyV5MemoryEngineSnapshot,
   type MemoryContextOptions,
   type MemoryContextResult,
   type MemoryEngineSnapshot,
@@ -58,10 +59,12 @@ import type { GeographicOutputValidation } from "./memoryV4/geographicIdentity";
 import { estimateTokenCount } from "./tokenUtils";
 import { registerEnvironmentalActivity as registerEnvironmentalActivityRecord } from "./memoryV4/environmentalGrounding";
 import type { EnvironmentalActivityInput } from "./memoryV4/environmentalGrounding";
+import type { RoleplayModeProfile, RoleplayModeResolution } from "./memoryV4/roleplayMode";
 
 /** Supported persisted campaign snapshot union for backward-compatible restores. */
 export type AnyMemoryV4Snapshot =
   | MemoryEngineSnapshot
+  | LegacyV5MemoryEngineSnapshot
   | LegacyV4MemoryEngineSnapshot
   | LegacyV3MemoryEngineSnapshot
   | LegacyV2MemoryEngineSnapshot
@@ -87,8 +90,9 @@ export interface MemoryV4BackupEntry {
 
 export interface MemoryV4SessionStatus {
   sessionId: string;
-  engineVersion: "4.8";
-  snapshotSchemaVersion: 5;
+  engineVersion: "4.9";
+  snapshotSchemaVersion: 6;
+  roleplayMode: RoleplayModeProfile | null;
   recordsCount: number;
   revision: number;
   episodesCount: number;
@@ -324,8 +328,8 @@ function validateSnapshotPayload(payload: unknown): AnyMemoryV4Snapshot {
   }
   const obj = payload as Record<string, unknown>;
   const version = obj.version;
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5) {
-    throw new Error(`Unsupported Memory Engine snapshot version: ${String(version)}. Expected 1, 2, 3, 4, or 5.`);
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6) {
+    throw new Error(`Unsupported Memory Engine snapshot version: ${String(version)}. Expected 1, 2, 3, 4, 5, or 6.`);
   }
   if (!Array.isArray(obj.records)) {
     throw new Error("Snapshot is missing valid 'records' array.");
@@ -376,11 +380,11 @@ export class MemoryV4HostManager {
       try {
         const raw = fs.readFileSync(snapshotPath, "utf8");
         const parsed = validateSnapshotPayload(JSON.parse(raw));
-        if (parsed.version !== 5) {
-          this.writeBackupFromFile(safeId, snapshotPath, `pre-migration-v${parsed.version}-to-v5`);
+        if (parsed.version !== 6) {
+          this.writeBackupFromFile(safeId, snapshotPath, `pre-migration-v${parsed.version}-to-v6`);
         }
         engine = RoleplayMemoryEngine.fromJSON(parsed);
-        if (parsed.version !== 5) {
+        if (parsed.version !== 6) {
           this.persistSnapshot(safeId, engine);
         }
       } catch (err) {
@@ -777,6 +781,37 @@ export class MemoryV4HostManager {
     state.engine.setReviewStatus(recordId, reviewStatus);
     this.persistSnapshot(safeId, state.engine);
   }
+  /** Returns the stored campaign presentation mode without exposing mutable session state. */
+  public getRoleplayMode(sessionId: string): RoleplayModeProfile | null {
+    return this.getOrLoadSession(sessionId).engine.getRoleplayMode();
+  }
+
+  /** Applies an explicit, validated campaign mode selected by the user or host UI. */
+  public setRoleplayMode(sessionId: string, profile: unknown): RoleplayModeProfile {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    const result = state.engine.setRoleplayMode(profile);
+    this.persistSnapshot(safeId, state.engine);
+    return result;
+  }
+
+  /** Clears presentation mode while retaining the session's actual campaign memories and world state. */
+  public clearRoleplayMode(sessionId: string): void {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    state.engine.clearRoleplayMode();
+    this.persistSnapshot(safeId, state.engine);
+  }
+
+  /** Detects explicit user-requested mode changes and persists only accepted transitions. */
+  public resolveRoleplayMode(sessionId: string, text: string, campaignContext?: string): RoleplayModeResolution {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    const result = state.engine.resolveRoleplayMode({ text, campaignContext });
+    if (result.changed) this.persistSnapshot(safeId, state.engine);
+    return result;
+  }
+
   /**
    * Builds bounded v4.0 roleplay context (memories, episodes, optional causal
    * recall, country locks, and character voice directives) for one chat turn.
@@ -946,8 +981,9 @@ export class MemoryV4HostManager {
 
     return {
       sessionId: safeId,
-      engineVersion: "4.8",
-      snapshotSchemaVersion: 5,
+      engineVersion: "4.9",
+      snapshotSchemaVersion: 6,
+      roleplayMode: state.engine.getRoleplayMode(),
       recordsCount: state.engine.size,
       revision: state.engine.currentRevision,
       episodesCount: state.engine.episodes.list().length,
