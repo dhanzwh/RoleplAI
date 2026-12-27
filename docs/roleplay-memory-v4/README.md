@@ -2,7 +2,13 @@
 
 A modular retrieval, memory, and continuity engine for long-running AI roleplay.
 
-**Repository status:** integration scaffold / specification handoff. The implementation modules from earlier development iterations have not yet been committed here. Do not assume that a feature is implemented merely because it is described in this repository.
+**Repository status:** implementation and host integration are maintained in the RoleplAI application repository. The canonical reusable engine lives in [roleplay-memory-engine](https://github.com/dhanzwh/roleplay-memory-engine); this app vendors the matching modules under src/lib/memoryV4/ and connects them to session persistence and API routes. Verify both repositories' CI before treating a milestone as complete.
+
+## Current implementation line: v4.7
+
+v4.7 connects the temporal world-state engine with NPC identity evolution, time-aware relationship history, and per-character knowledge provenance. Existing geography, narrative continuity, episodic memory, and character mental-state stores remain the canonical stores for their original concerns.
+
+See [v4.7 world, NPC, and knowledge evolution](./V4.7_WORLD_NPC_EVOLUTION.md) and [v4.6 NPC identity](./V4.6_NPC_IDENTITY.md).
 
 ## Non-negotiable project rule
 
