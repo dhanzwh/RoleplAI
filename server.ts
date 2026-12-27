@@ -2231,6 +2231,28 @@ SANGAT PENTING:
 
     // v4.4 source ingestion: exact user text is stored under a stable host message ID.
     // The engine source-scoped ingest operation makes retries and edits idempotent.
+    if (settings?.enableMemoryV4 !== false) {
+      // Idempotently backfill history supplied with this request.
+      // Stable message IDs take precedence; deterministic positions are the fallback.
+      priorHistory.forEach((message, index) => {
+        if (!message?.text?.trim()) return;
+        const role = message.role === "model" ? "assistant" : "user";
+        const sourceId = "turn:" + role + ":" + (message.id || "history-" + index);
+        try {
+          memoryV4Manager.ingestSourceMessage(sessionId || "default", {
+            id: sourceId,
+            sourceType: role === "assistant" ? "assistant-turn" : "user-turn",
+            sourceRevision: crypto.createHash("sha256").update(message.text).digest("hex"),
+            text: message.text,
+            reviewStatus: "candidate",
+            confidence: 0.65,
+          });
+        } catch (ingestErr) {
+          console.warn("[MEMORY V4.4] Historical turn ingestion skipped:", ingestErr);
+        }
+      });
+    }
+
     if (settings?.enableMemoryV4 !== false && latestUserSourceId && latestUserMsg.trim()) {
       try {
         memoryV4Manager.ingestSourceMessage(sessionId || "default", {
