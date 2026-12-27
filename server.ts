@@ -973,6 +973,33 @@ SANGAT PENTING:
     }
   });
 
+  // v4.4 source lifecycle hooks for host edit/delete/rewind and candidate review UI.
+  app.post("/api/memory-v4/:sessionId/source/remove", (req, res) => {
+    try {
+      const sourceId = typeof req.body?.sourceId === "string" ? req.body.sourceId.trim() : "";
+      if (!sourceId) return res.status(400).json({ success: false, error: "sourceId is required" });
+      const result = memoryV4Manager.removeSourceMessage(req.params.sessionId, sourceId);
+      return res.json({ success: true, ...result });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
+  app.post("/api/memory-v4/:sessionId/review", (req, res) => {
+    try {
+      const recordId = typeof req.body?.recordId === "string" ? req.body.recordId.trim() : "";
+      const allowed = new Set(["candidate", "accepted", "disputed", "rejected", "archived"]);
+      const reviewStatus = req.body?.reviewStatus;
+      if (!recordId || typeof reviewStatus !== "string" || !allowed.has(reviewStatus)) {
+        return res.status(400).json({ success: false, error: "recordId and a valid reviewStatus are required" });
+      }
+      memoryV4Manager.reviewMemoryRecord(req.params.sessionId, recordId, reviewStatus as any);
+      return res.json({ success: true, status: memoryV4Manager.getStatus(req.params.sessionId) });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
   app.post("/api/memory-v4/:sessionId/validate-output", (req, res) => {
     try {
       const body = req.body || {};
