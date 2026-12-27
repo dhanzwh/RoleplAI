@@ -1052,6 +1052,136 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
     }
   });
 
+  // v4.7 world evolution: entities persist across turns; facts hold time-bounded state changes.
+  app.get("/api/memory-v4/:sessionId/world/entities", (req,res) => {
+    try { return res.json({success:true,entities:memoryV4Manager.listWorldEntities(req.params.sessionId)}); }
+    catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/world/entities", (req,res) => {
+    try {
+      const body=req.body||{};
+      const allowedKinds=new Set(["character","organization","project","place","scene","situation","asset","event","other"]);
+      const statuses=new Set(["candidate","accepted","disputed","rejected","archived"]);
+      if(typeof body.id!=="string"||typeof body.name!=="string"||typeof body.source!=="string"||!allowedKinds.has(body.kind)) return res.status(400).json({success:false,error:"id, name, source and a supported world entity kind are required"});
+      const entity=memoryV4Manager.registerWorldEntity(req.params.sessionId,{...body,reviewStatus:statuses.has(body.reviewStatus)?body.reviewStatus:"candidate"});
+      return res.json({success:true,entity,status:memoryV4Manager.getStatus(req.params.sessionId)});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/world/entities/:entityId/review", (req,res) => {
+    try {
+      const status=String(req.body?.reviewStatus||"");
+      if(!["candidate","accepted","disputed","rejected","archived"].includes(status)) return res.status(400).json({success:false,error:"Invalid world entity reviewStatus"});
+      const entity=memoryV4Manager.reviewWorldEntity(req.params.sessionId,req.params.entityId,status as any);
+      return res.json({success:true,entity});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.get("/api/memory-v4/:sessionId/world/facts", (req,res) => {
+    try {
+      const asOf=typeof req.query.asOf==="string"?Number(req.query.asOf):undefined;
+      const facts=memoryV4Manager.listWorldFacts(req.params.sessionId,{subjectId:typeof req.query.subjectId==="string"?req.query.subjectId:undefined,predicate:typeof req.query.predicate==="string"?req.query.predicate:undefined,asOf,includePlanned:req.query.includePlanned==="true",includeDisputed:req.query.includeDisputed==="true",includeCandidates:req.query.includeCandidates==="true"});
+      return res.json({success:true,facts});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/world/facts", (req,res) => {
+    try {
+      const body=req.body||{}, mode=body.mode==="planned"||body.mode==="candidate"?body.mode:"active";
+      const factInput={id:body.id,subjectId:body.subjectId,predicate:body.predicate,object:String(body.object??""),kind:body.kind,validFrom:typeof body.validFrom==="number"?body.validFrom:undefined,recordedAt:typeof body.recordedAt==="number"?body.recordedAt:undefined,source:body.source,assertion:body.assertion,confidence:body.confidence,note:body.note};
+      if(typeof body.id!=="string"||typeof body.subjectId!=="string"||typeof body.predicate!=="string"||typeof body.source!=="string"||typeof body.kind!=="string") return res.status(400).json({success:false,error:"id, subjectId, predicate, kind and source are required"});
+      const fact=memoryV4Manager.addWorldFact(req.params.sessionId,factInput,mode);
+      return res.json({success:true,fact,status:memoryV4Manager.getStatus(req.params.sessionId)});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/world/facts/:factId/review", (req,res) => {
+    try {
+      const body=req.body||{}, status=String(body.reviewStatus||"");
+      if(!["candidate","accepted","disputed","rejected","archived"].includes(status)||typeof body.eventId!=="string"||typeof body.source!=="string") return res.status(400).json({success:false,error:"reviewStatus, eventId and source are required"});
+      const fact=memoryV4Manager.reviewWorldFact(req.params.sessionId,req.params.factId,status as any,body.eventId,body.source,typeof body.timestamp==="number"?body.timestamp:undefined);
+      return res.json({success:true,fact});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/world/facts/:factId/activate", (req,res) => {
+    try {
+      const body=req.body||{};
+      if(typeof body.eventId!=="string"||typeof body.source!=="string") return res.status(400).json({success:false,error:"eventId and source are required"});
+      const fact=memoryV4Manager.activateWorldPlan(req.params.sessionId,req.params.factId,body.eventId,{source:body.source,activatedAt:typeof body.activatedAt==="number"?body.activatedAt:undefined,supersedeFactIds:Array.isArray(body.supersedeFactIds)?body.supersedeFactIds:undefined});
+      return res.json({success:true,fact});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/world/facts/:factId/supersede", (req,res) => {
+    try {
+      const body=req.body||{};
+      if(typeof body.eventId!=="string"||!body.replacement||typeof body.replacement!=="object") return res.status(400).json({success:false,error:"eventId and replacement fact are required"});
+      const fact=memoryV4Manager.supersedeWorldFact(req.params.sessionId,req.params.factId,body.replacement,body.eventId);
+      return res.json({success:true,fact});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+
+  // Accepted personality changes are applied at their fictional effective time; proposals remain review-only.
+  app.get("/api/memory-v4/:sessionId/npc-evolutions", (req,res) => {
+    try { return res.json({success:true,evolutions:memoryV4Manager.listNpcEvolutions(req.params.sessionId,typeof req.query.characterId==="string"?req.query.characterId:undefined)}); }
+    catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/npc-evolutions", (req,res) => {
+    try {
+      const body=req.body||{}, statuses=new Set(["candidate","accepted","disputed","rejected","archived"]);
+      if(typeof body.id!=="string"||typeof body.characterId!=="string"||typeof body.field!=="string"||typeof body.operation!=="string"||!Array.isArray(body.values)||typeof body.source!=="string") return res.status(400).json({success:false,error:"id, characterId, field, operation, values and source are required"});
+      const evolution=memoryV4Manager.registerNpcEvolution(req.params.sessionId,{...body,reviewStatus:statuses.has(body.reviewStatus)?body.reviewStatus:"candidate"});
+      return res.json({success:true,evolution});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/npc-evolutions/:evolutionId/review", (req,res) => {
+    try {
+      const status=String(req.body?.reviewStatus||"");
+      if(!["candidate","accepted","disputed","rejected","archived"].includes(status)) return res.status(400).json({success:false,error:"Invalid NPC evolution reviewStatus"});
+      return res.json({success:true,evolution:memoryV4Manager.reviewNpcEvolution(req.params.sessionId,req.params.evolutionId,status as any)});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/npc-relationships/:edgeId/end", (req,res) => {
+    try {
+      const body=req.body||{};
+      if(typeof body.effectiveAt!=="number"||typeof body.source!=="string") return res.status(400).json({success:false,error:"effectiveAt story timestamp and source are required"});
+      const relationship=memoryV4Manager.endNpcRelationship(req.params.sessionId,req.params.edgeId,body.effectiveAt,body.source);
+      return res.json({success:true,relationship});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+
+  // Per-NPC epistemic ledger. A rumor or inference is never promoted into objective world canon.
+  app.post("/api/memory-v4/:sessionId/npc-knowledge/characters", (req,res) => {
+    try {
+      const body=req.body||{};
+      if(typeof body.id!=="string"||typeof body.name!=="string") return res.status(400).json({success:false,error:"id and name are required"});
+      const character=memoryV4Manager.registerKnowledgeCharacter(req.params.sessionId,body);
+      return res.json({success:true,character});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/npc-knowledge/report", (req,res) => {
+    try {
+      const body=req.body||{};
+      if(typeof body.id!=="string"||typeof body.reporterId!=="string"||typeof body.recipientId!=="string"||typeof body.knowledgeId!=="string"||typeof body.evidence!=="string") return res.status(400).json({success:false,error:"id, reporterId, recipientId, knowledgeId and evidence are required"});
+      return res.json({success:true,event:memoryV4Manager.recordKnowledgeReport(req.params.sessionId,body)});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/npc-knowledge/rumor", (req,res) => {
+    try {
+      const body=req.body||{};
+      if(typeof body.id!=="string"||typeof body.recipientId!=="string"||typeof body.claim!=="string") return res.status(400).json({success:false,error:"id, recipientId and claim are required"});
+      return res.json({success:true,event:memoryV4Manager.recordKnowledgeRumor(req.params.sessionId,body)});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.post("/api/memory-v4/:sessionId/npc-knowledge/inference", (req,res) => {
+    try {
+      const body=req.body||{};
+      if(typeof body.id!=="string"||typeof body.characterId!=="string"||typeof body.claim!=="string"||!Array.isArray(body.basedOnKnowledgeIds)||typeof body.evidence!=="string") return res.status(400).json({success:false,error:"id, characterId, claim, basedOnKnowledgeIds and evidence are required"});
+      return res.json({success:true,event:memoryV4Manager.recordKnowledgeInference(req.params.sessionId,body)});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+  app.get("/api/memory-v4/:sessionId/npc-knowledge/:characterId", (req,res) => {
+    try {
+      const asOf=typeof req.query.asOf==="string"?Number(req.query.asOf):undefined;
+      return res.json({success:true,knowledge:memoryV4Manager.getNpcKnowledge(req.params.sessionId,req.params.characterId,asOf)});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+
   // v4.4 source lifecycle hooks for host edit/delete/rewind and candidate review UI.
   app.post("/api/memory-v4/:sessionId/source/remove", (req, res) => {
     try {
