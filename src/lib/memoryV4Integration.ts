@@ -599,11 +599,7 @@ export class MemoryV4HostManager {
   ): { removedCount: number; revision: number } {
     const { safeId } = this.getSessionPaths(sessionId);
     const state = this.getOrLoadSession(sessionId);
-    const records = state.engine.list(sourceId);
-    let removedCount = 0;
-    for (const record of records) {
-      if (state.engine.remove(record.id)) removedCount++;
-    }
+    const removedCount = state.engine.removeSource(sourceId).length;
     if (removedCount > 0) this.persistSnapshot(safeId, state.engine);
     return { removedCount, revision: state.engine.currentRevision };
   }
