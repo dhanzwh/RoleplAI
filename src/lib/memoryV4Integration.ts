@@ -32,6 +32,9 @@ import fs from "fs";
 import path from "path";
 import type { Chunk } from "./memoryV4/lorebookSearch";
 import { createNpcProfileCandidatesFromLorebook } from "./memoryV4/npcProfile";
+import type { NpcProfileEvolution, NpcProfileReviewStatus } from "./memoryV4/npcProfile";
+import type { WorldEntityInput, WorldFactInput, WorldReviewStatus } from "./memoryV4/temporalWorldState";
+import type { KnowledgeEvent } from "./memoryV4/knowledgeGraph";
 import type { MemoryIngestInput, MemoryRecord, MemoryReviewStatus } from "./memoryV4/memoryIntelligence";
 import type { StoryTimeAnchorInput } from "./memoryV4/relativeStoryTime";
 import {
@@ -39,6 +42,7 @@ import {
   type LegacyMemoryEngineSnapshot,
   type LegacyV2MemoryEngineSnapshot,
   type LegacyV3MemoryEngineSnapshot,
+  type LegacyV4MemoryEngineSnapshot,
   type MemoryContextOptions,
   type MemoryContextResult,
   type MemoryEngineSnapshot,
@@ -56,6 +60,7 @@ import { estimateTokenCount } from "./tokenUtils";
 /** Supported persisted campaign snapshot union for backward-compatible restores. */
 export type AnyMemoryV4Snapshot =
   | MemoryEngineSnapshot
+  | LegacyV4MemoryEngineSnapshot
   | LegacyV3MemoryEngineSnapshot
   | LegacyV2MemoryEngineSnapshot
   | LegacyMemoryEngineSnapshot;
@@ -80,8 +85,8 @@ export interface MemoryV4BackupEntry {
 
 export interface MemoryV4SessionStatus {
   sessionId: string;
-  engineVersion: "4.6";
-  snapshotSchemaVersion: 4;
+  engineVersion: "4.7";
+  snapshotSchemaVersion: 5;
   recordsCount: number;
   revision: number;
   episodesCount: number;
@@ -89,6 +94,10 @@ export interface MemoryV4SessionStatus {
   voiceProfiles: string[];
   npcProfiles: string[];
   socialRelationships: number;
+  worldEntities: number;
+  activeWorldFacts: number;
+  npcProfileEvolutions: number;
+  npcKnowledgeGrants: number;
   retrievalMode: "colbert-hybrid" | "bm25f-fallback";
   colbertModel: {
     modelId: string;
@@ -122,6 +131,9 @@ export interface MemoryV4TurnOptions {
   activeSpeakerIds?: string[];
   addresseeIds?: string[];
   sceneContext?: VoiceSceneContext;
+  activeWorldEntityIds?: string[];
+  includeWorldEvolution?: boolean;
+  includePlannedWorldChanges?: boolean;
   requestedLanguage?: string;
   environmentLanguage?: string;
   recallFromEpisodeId?: string;
