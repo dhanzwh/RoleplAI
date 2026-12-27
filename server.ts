@@ -1045,7 +1045,7 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
       if (typeof body.from !== "string" || typeof body.to !== "string" || typeof body.relation !== "string" || !allowed.has(body.relation) || typeof body.source !== "string") {
         return res.status(400).json({ success: false, error: "from, to, source, and a supported explicit relation are required" });
       }
-      const relationship = memoryV4Manager.registerNpcRelationship(req.params.sessionId, { from: body.from, to: body.to, relation: body.relation, source: body.source, confidence: typeof body.confidence === "number" ? body.confidence : undefined, note: typeof body.note === "string" ? body.note : undefined });
+      const relationship = memoryV4Manager.registerNpcRelationship(req.params.sessionId, { id: typeof body.id === "string" ? body.id : undefined, from: body.from, to: body.to, relation: body.relation, source: body.source, confidence: typeof body.confidence === "number" ? body.confidence : undefined, note: typeof body.note === "string" ? body.note : undefined, validFrom: typeof body.validFrom === "number" ? body.validFrom : undefined });
       return res.json({ success: true, relationship, status: memoryV4Manager.getStatus(req.params.sessionId) });
     } catch (error: any) {
       return res.status(400).json({ success: false, error: error?.message || String(error) });
