@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" class="bg-[#12080d] text-gray-100">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Remix: Tavern Gemini Roleplay</title>
+    <meta name="description" content="A roleplay chatbot UI with Tavern PNG character support, Gemini API integration, customizable chat wallpaper backgrounds with manual opacity, and transparent menus." />
+    <meta property="og:title" content="Remix: Tavern Gemini Roleplay" />
+    <meta property="og:description" content="A roleplay chatbot UI with Tavern PNG character support, Gemini API integration, customizable chat wallpaper backgrounds with manual opacity, and transparent menus." />
+    <script>
+      window.global = window;
+      window.process = window.process || { env: {} };
+      // Anti-reload-loop protection: permanently blocks automated reload loops triggered by failed WebSockets or HMR
+      (function() {
+        try {
+          var realReload = window.location.reload.bind(window.location);
+          var userRequestedReload = false;
+          window.__requestUserReload = function() {
+            userRequestedReload = true;
+            realReload();
+          };
+
+          // Override window.location.reload so external/background scripts (like Vite HMR) cannot randomly restart the user's session
+          window.location.reload = function() {
+            if (userRequestedReload) {
+              userRequestedReload = false;
+              realReload();
+              return;
+            }
+            console.warn("[Anti-Loop Guard] Intercepted automated location.reload() call. App preserved from restarting.");
+          };
+        } catch (_) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#12080d] text-gray-100 min-h-screen">
+    <div id="root">
+      <div style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #24111d 0%, #12080d 75%); color: #f3e8ee; font-family: system-ui, -apple-system, sans-serif;">
+        <div style="position: relative; margin-bottom: 24px;">
+          <div style="width: 72px; height: 72px; border-radius: 20px; background: linear-gradient(135deg, #ec4899, #9333ea); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 35px rgba(236, 72, 153, 0.45); animation: tavernPulse 2s ease-in-out infinite;">
+            <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              <path d="M12 7v6"></path>
+              <path d="M9 10h6"></path>
+            </svg>
+          </div>
+        </div>
+        <h1 style="margin: 0 0 8px 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: #fdf2f8;">Tavern Gemini Roleplay</h1>
+        <p style="margin: 0 0 24px 0; font-size: 13px; color: #c084fc; font-weight: 500;">Memuat ruang obrolan & memori naratif...</p>
+        <div style="width: 180px; height: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; position: relative;">
+          <div style="position: absolute; top: 0; left: 0; height: 100%; width: 50%; background: linear-gradient(90deg, #ec4899, #a855f7); border-radius: 999px; animation: tavernSlide 1.4s ease-in-out infinite;"></div>
+        </div>
+        <style>
+          @keyframes tavernPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 25px rgba(236, 72, 153, 0.35); }
+            50% { transform: scale(1.05); box-shadow: 0 0 45px rgba(236, 72, 153, 0.65); }
+          }
+          @keyframes tavernSlide {
+            0% { left: -50%; width: 30%; }
+            50% { width: 60%; }
+            100% { left: 100%; width: 30%; }
+          }
+        </style>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

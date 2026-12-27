@@ -1,0 +1,868 @@
+/**
+ * Roleplay Memory Engine v4.0 — Host Application Integration Adapter.
+ *
+ * Bridges the canonical v4.0 modules (imported verbatim from
+ * https://github.com/dhanzwh/roleplay-memory-engine into ./memoryV4/) with the
+ * existing Express + React roleplay server while keeping legacy
+ * `src/lib/lorebookMemoryEngine.ts` completely untouched.
+ *
+ * Design guarantees for future coding agents:
+ * 1. IMMUTABLE LOREBOOK: Original lorebook strings/files are treated strictly
+ *    as read-only source material. Every sync calculates SHA-256 before and
+ *    after import and verifies both hashes match.
+ * 2. SEPARATE DERIVED STORAGE: Snapshots (`.snapshot.json`), binary semantic
+ *    sidecars (`.semantic.rpmi`), audit logs (`.audit.json`), and rollback
+ *    backups live strictly under `data/memory-v4/` (confined with path
+ *    resolution + trailing separator checks against path traversal).
+ * 3. EXPLICIT FALLBACK: Optional Jina-ColBERT-v2 semantic retrieval via
+ *    `AndroidColbertSemanticAdapter` is wired when a native bridge and `.rpmi`
+ *    index are supplied; otherwise the adapter explicitly falls back to BM25F
+ *    and records a clear diagnostic warning.
+ * 4. SAFE MIGRATIONS & ROLLBACK: Loads v3 (v3.9/v4.0), v2 (v3.8), and v1 (v3.7)
+ *    campaign snapshots via `RoleplayMemoryEngine.fromJSON` and automatically
+ *    writes a rollback backup before any restore, import, or migration overwrite.
+ * 5. DETERMINISTIC GUARDS: Preserves character knowledge isolation, country
+ *    identity locks (Sweden vs Switzerland, etc.), episodic separation,
+ *    causal recall (only when explicit seed episode ID is provided), and
+ *    speaker voice constraints (e.g. Satria Dirgantara, Pak Ujang).
+ */
+
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import type { Chunk } from "./memoryV4/lorebookSearch";
+import {
+  RoleplayMemoryEngine,
+  type LegacyMemoryEngineSnapshot,
+  type LegacyV2MemoryEngineSnapshot,
+  type MemoryContextOptions,
+  type MemoryContextResult,
+  type MemoryEngineSnapshot,
+} from "./memoryV4/roleplayMemoryEngine";
+import { SemanticRetrievalIndex } from "./memoryV4/semanticRetrieval";
+import {
+  AndroidColbertSemanticAdapter,
+  type AndroidColbertBridge,
+} from "./memoryV4/androidSemanticBridge";
+import { JINA_COLBERT_V2_ANDROID } from "./memoryV4/semanticModelConfig";
+import type { VoiceDirective, VoiceSceneContext, VoiceValidationResult } from "./memoryV4/characterVoice";
+import type { GeographicOutputValidation } from "./memoryV4/geographicIdentity";
+import { estimateTokenCount } from "./tokenUtils";
+
+/** Supported persisted campaign snapshot union for backward-compatible restores. */
+export type AnyMemoryV4Snapshot =
+  | MemoryEngineSnapshot
+  | LegacyV2MemoryEngineSnapshot
+  | LegacyMemoryEngineSnapshot;
+
+export interface LorebookImmutabilityAudit {
+  sessionId: string;
+  lorebookSha256Before: string;
+  lorebookSha256After: string;
+  unchanged: boolean;
+  chunkCount: number;
+  sourceRevision: string;
+  syncedAt: string;
+}
+
+export interface MemoryV4BackupEntry {
+  backupId: string;
+  reason: string;
+  createdAt: string;
+  sizeBytes: number;
+  snapshotVersion: number;
+}
+
+export interface MemoryV4SessionStatus {
+  sessionId: string;
+  engineVersion: "4.0";
+  snapshotSchemaVersion: 3;
+  recordsCount: number;
+  revision: number;
+  episodesCount: number;
+  countriesCount: number;
+  voiceProfiles: string[];
+  retrievalMode: "colbert-hybrid" | "bm25f-fallback";
+  colbertModel: {
+    modelId: string;
+    androidArtifactId: string;
+    artifactBytes: number;
+    artifactSha256: string;
+    vectorDimension: number;
+    maxQueryTokens: number;
+    recommendedDocumentTokens: number;
+    license: string;
+    usage: string;
+    attribution: string;
+    onnxRuntimeVersion: string;
+  };
+  semanticIndexLoaded: boolean;
+  semanticDocumentsCount: number;
+  nativeBridgeAttached: boolean;
+  lastLorebookAudit: LorebookImmutabilityAudit | null;
+  backups: MemoryV4BackupEntry[];
+  warnings: string[];
+}
+
+export interface MemoryV4TurnOptions {
+  sessionId: string;
+  query: string;
+  lorebook?: string;
+  recentMessages?: Array<{ role: "user" | "model"; text: string }>;
+  strictKnowledge?: boolean;
+  perspectiveCharacterIds?: string[];
+  activeSpeakerIds?: string[];
+  addresseeIds?: string[];
+  sceneContext?: VoiceSceneContext;
+  requestedLanguage?: string;
+  environmentLanguage?: string;
+  recallFromEpisodeId?: string;
+  includeCausalRecall?: boolean;
+  tokenBudget?: number;
+  maxItems?: number;
+  maxEpisodes?: number;
+}
+
+export interface MemoryV4TurnResult {
+  context: MemoryContextResult;
+  voiceDirectives: VoiceDirective[];
+  promptBlock: string;
+  retrievalMode: "colbert-hybrid" | "bm25f-fallback";
+  countryLockIds: string[];
+  lorebookAudit: LorebookImmutabilityAudit | null;
+  warnings: string[];
+}
+
+export interface MemoryV4OutputValidationResult {
+  geography: GeographicOutputValidation;
+  voices: VoiceValidationResult[];
+  valid: boolean;
+  warnings: string[];
+}
+
+interface SessionState {
+  engine: RoleplayMemoryEngine;
+  semanticIndex: SemanticRetrievalIndex | null;
+  nativeBridge: AndroidColbertBridge | null;
+  lastLorebookHash: string | null;
+  lastAudit: LorebookImmutabilityAudit | null;
+}
+
+const DEFAULT_BASE_DIR = path.resolve(process.cwd(), "data", "memory-v4");
+const MAX_BACKUPS_PER_SESSION = 20;
+const IMMUTABLE_LOREBOOK_NAMESPACE = "lorebook:immutable";
+
+export function computeSha256(input: string | Uint8Array): string {
+  return crypto.createHash("sha256").update(input).digest("hex");
+}
+
+/**
+ * Sanitizes an untrusted sessionId into a safe filename stem so user-supplied
+ * IDs can never escape `data/memory-v4/` via `..`, `/`, or null bytes.
+ */
+export function sanitizeSessionId(rawSessionId: string): string {
+  const trimmed = String(rawSessionId || "default").trim();
+  const safeChars = trimmed.replace(/[^a-zA-Z0-9_-]/g, "_").replace(/_+/g, "_").slice(0, 64);
+  const digest = computeSha256(trimmed).slice(0, 12);
+  if (!safeChars || safeChars === "_" || safeChars === trimmed && /^\.+$/.test(trimmed)) {
+    return `session_${digest}`;
+  }
+  return safeChars === trimmed ? safeChars : `${safeChars}_${digest}`;
+}
+
+/**
+ * Resolves a file path strictly inside `baseDir` and verifies the boundary
+ * with a trailing `path.sep` check to prevent path traversal.
+ */
+function resolveConfinedPath(baseDir: string, ...segments: string[]): string {
+  const normalizedBase = path.resolve(baseDir);
+  const resolved = path.resolve(normalizedBase, ...segments);
+  if (!resolved.startsWith(normalizedBase + path.sep)) {
+    throw new Error("Invalid session storage path outside confined memory-v4 directory.");
+  }
+  return resolved;
+}
+
+/**
+ * Deterministic, read-only lorebook splitter producing `Chunk[]` compatible
+ * with `RoleplayMemoryEngine.importLorebookChunks`.
+ *
+ * It never modifies the caller's original string or attempts to rewrite lore
+ * entries. Each chunk receives a stable content-order ID and extracted header
+ * keywords so BM25F/graph expansion can index sections accurately.
+ */
+export function splitImmutableLorebookIntoChunks(rawLorebook: string): Chunk[] {
+  if (!rawLorebook || !rawLorebook.trim()) return [];
+
+  // Work strictly over read-only line slices; never alter original input reference.
+  const lines = rawLorebook.split(/\r?\n/);
+  const sections: Array<{ title: string; bodyLines: string[] }> = [];
+  let currentTitle = "Lorebook Section";
+  let currentLines: string[] = [];
+
+  const headingPattern = /^(?:#{1,4}\s+(.+)|\[([^\]]{2,90})\]|={3,}\s*(.+?)\s*={3,}|-{3,}\s*(.+?)\s*-{3,})$/;
+
+  const flush = () => {
+    const body = currentLines.join("\n").trim();
+    if (!body) {
+      currentLines = [];
+      return;
+    }
+    // Bound very large sections into deterministic ~1800-char segments without mutating wording.
+    const maxChars = 1800;
+    if (body.length <= maxChars) {
+      sections.push({ title: currentTitle, bodyLines: [body] });
+    } else {
+      const paragraphs = body.split(/\n{2,}/);
+      let buf = "";
+      let partIdx = 1;
+      for (const para of paragraphs) {
+        if (!para.trim()) continue;
+        if (buf && buf.length + para.length + 2 > maxChars) {
+          sections.push({
+            title: `${currentTitle} (Part ${partIdx})`,
+            bodyLines: [buf.trim()],
+          });
+          buf = para;
+          partIdx++;
+        } else {
+          buf = buf ? `${buf}\n\n${para}` : para;
+        }
+      }
+      if (buf.trim()) {
+        sections.push({
+          title: partIdx > 1 ? `${currentTitle} (Part ${partIdx})` : currentTitle,
+          bodyLines: [buf.trim()],
+        });
+      }
+    }
+    currentLines = [];
+  };
+
+  for (const line of lines) {
+    const match = line.trim().match(headingPattern);
+    if (match) {
+      const candidateTitle = (match[1] || match[2] || match[3] || match[4] || "").trim();
+      if (candidateTitle && candidateTitle.length <= 120) {
+        flush();
+        currentTitle = candidateTitle;
+        continue;
+      }
+    }
+    currentLines.push(line);
+  }
+  flush();
+
+  return sections.map((section, idx) => {
+    const text = section.bodyLines.join("\n");
+    const keys = Array.from(
+      new Set(
+        section.title
+          .split(/[^a-zA-Z0-9\u00C0-\u024F]+/)
+          .map((token) => token.trim().toLowerCase())
+          .filter((token) => token.length >= 3 && token !== "part" && token !== "section" && token !== "lorebook")
+      )
+    ).slice(0, 12);
+
+    return {
+      id: `chunk-${String(idx + 1).padStart(4, "0")}`,
+      title: section.title,
+      text,
+      keys,
+      order: idx + 1,
+      kind: "canon",
+      // Leave `knowledge` undefined (public world canon unless explicit metadata exists)
+      // while strict-mode callers still enforce explicit perspective checks.
+    };
+  });
+}
+
+function parseIdList(value: string[] | string | undefined): string[] {
+  if (!value) return [];
+  if (Array.isArray(value)) {
+    return Array.from(new Set(value.map((s) => String(s || "").trim()).filter(Boolean)));
+  }
+  return Array.from(
+    new Set(
+      String(value)
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
+/**
+ * Validates that a parsed snapshot object matches v1, v2, or v3 schemas before
+ * handing it to `RoleplayMemoryEngine.fromJSON`.
+ */
+function validateSnapshotPayload(payload: unknown): AnyMemoryV4Snapshot {
+  if (!payload || typeof payload !== "object") {
+    throw new Error("Snapshot payload must be a JSON object.");
+  }
+  const obj = payload as Record<string, unknown>;
+  const version = obj.version;
+  if (version !== 1 && version !== 2 && version !== 3) {
+    throw new Error(`Unsupported Memory Engine snapshot version: ${String(version)}. Expected 1, 2, or 3.`);
+  }
+  if (!Array.isArray(obj.records)) {
+    throw new Error("Snapshot is missing valid 'records' array.");
+  }
+  if (!obj.indexManifest || typeof obj.indexManifest !== "object") {
+    throw new Error("Snapshot is missing valid 'indexManifest' object.");
+  }
+  return payload as AnyMemoryV4Snapshot;
+}
+
+export class MemoryV4HostManager {
+  private readonly baseDir: string;
+  private readonly backupsDir: string;
+  private readonly sessions = new Map<string, SessionState>();
+
+  constructor(baseDir: string = DEFAULT_BASE_DIR) {
+    this.baseDir = path.resolve(baseDir);
+    this.backupsDir = resolveConfinedPath(this.baseDir, "backups");
+    this.ensureDirs();
+  }
+
+  private ensureDirs(): void {
+    fs.mkdirSync(this.baseDir, { recursive: true });
+    fs.mkdirSync(this.backupsDir, { recursive: true });
+  }
+
+  private getSessionPaths(sessionId: string) {
+    const safeId = sanitizeSessionId(sessionId);
+    return {
+      safeId,
+      snapshotPath: resolveConfinedPath(this.baseDir, `${safeId}.snapshot.json`),
+      sidecarPath: resolveConfinedPath(this.baseDir, `${safeId}.semantic.rpmi`),
+      auditPath: resolveConfinedPath(this.baseDir, `${safeId}.audit.json`),
+    };
+  }
+
+  /**
+   * Loads an existing session from disk (supporting v1/v2 → v3 migration) or
+   * initializes a fresh `RoleplayMemoryEngine` with core geography and voice rules.
+   */
+  public getOrLoadSession(sessionId: string): SessionState {
+    const { safeId, snapshotPath, sidecarPath, auditPath } = this.getSessionPaths(sessionId);
+    const cached = this.sessions.get(safeId);
+    if (cached) return cached;
+
+    let engine: RoleplayMemoryEngine | null = null;
+    if (fs.existsSync(snapshotPath)) {
+      try {
+        const raw = fs.readFileSync(snapshotPath, "utf8");
+        const parsed = validateSnapshotPayload(JSON.parse(raw));
+        // If loading a legacy v1 or v2 snapshot, take a safety backup before upgrading.
+        if (parsed.version !== 3) {
+          this.writeBackupFromFile(safeId, snapshotPath, `pre-migration-v${parsed.version}-to-v3`);
+        }
+        engine = RoleplayMemoryEngine.fromJSON(parsed);
+        if (parsed.version !== 3) {
+          this.persistSnapshot(safeId, engine);
+        }
+      } catch (err) {
+        console.warn(`[MEMORY V4] Failed to restore snapshot for ${safeId}, initializing clean engine:`, err);
+      }
+    }
+
+    if (!engine) {
+      engine = new RoleplayMemoryEngine();
+    }
+
+    let semanticIndex: SemanticRetrievalIndex | null = null;
+    if (fs.existsSync(sidecarPath)) {
+      try {
+        const bytes = fs.readFileSync(sidecarPath);
+        semanticIndex = SemanticRetrievalIndex.fromBinary(new Uint8Array(bytes));
+      } catch (err) {
+        console.warn(`[MEMORY V4] Failed to restore .rpmi sidecar for ${safeId}; continuing with BM25F fallback:`, err);
+      }
+    }
+
+    let lastAudit: LorebookImmutabilityAudit | null = null;
+    if (fs.existsSync(auditPath)) {
+      try {
+        lastAudit = JSON.parse(fs.readFileSync(auditPath, "utf8")) as LorebookImmutabilityAudit;
+      } catch {
+        lastAudit = null;
+      }
+    }
+
+    const state: SessionState = {
+      engine,
+      semanticIndex,
+      nativeBridge: null,
+      lastLorebookHash: lastAudit?.lorebookSha256After || null,
+      lastAudit,
+    };
+    this.sessions.set(safeId, state);
+    return state;
+  }
+
+  private persistSnapshot(safeId: string, engine: RoleplayMemoryEngine): void {
+    this.ensureDirs();
+    const target = resolveConfinedPath(this.baseDir, `${safeId}.snapshot.json`);
+    const tmp = resolveConfinedPath(this.baseDir, `${safeId}.snapshot.json.tmp`);
+    const serialized = JSON.stringify(engine.toJSON(), null, 2);
+    // Atomic write-then-rename protects campaign snapshots from partial writes.
+    fs.writeFileSync(tmp, serialized, "utf8");
+    fs.renameSync(tmp, target);
+  }
+
+  private persistAudit(safeId: string, audit: LorebookImmutabilityAudit): void {
+    this.ensureDirs();
+    const target = resolveConfinedPath(this.baseDir, `${safeId}.audit.json`);
+    const tmp = resolveConfinedPath(this.baseDir, `${safeId}.audit.json.tmp`);
+    fs.writeFileSync(tmp, JSON.stringify(audit, null, 2), "utf8");
+    fs.renameSync(tmp, target);
+  }
+
+  private writeBackupFromFile(safeId: string, sourceFile: string, reason: string): MemoryV4BackupEntry | null {
+    if (!fs.existsSync(sourceFile)) return null;
+    const raw = fs.readFileSync(sourceFile, "utf8");
+    let snapshotVersion = 3;
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed?.version === "number") snapshotVersion = parsed.version;
+    } catch {
+      snapshotVersion = 0;
+    }
+    return this.writeBackupFromString(safeId, raw, reason, snapshotVersion);
+  }
+
+  private writeBackupFromString(
+    safeId: string,
+    rawJson: string,
+    reason: string,
+    snapshotVersion: number
+  ): MemoryV4BackupEntry {
+    this.ensureDirs();
+    const cleanReason = reason.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 32) || "manual";
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const backupId = `${stamp}_${cleanReason}`;
+    const backupFile = resolveConfinedPath(this.backupsDir, `${safeId}.${backupId}.snapshot.json`);
+    fs.writeFileSync(backupFile, rawJson, "utf8");
+    this.pruneOldBackups(safeId);
+    const stat = fs.statSync(backupFile);
+    return {
+      backupId,
+      reason: cleanReason,
+      createdAt: stat.mtime.toISOString(),
+      sizeBytes: stat.size,
+      snapshotVersion,
+    };
+  }
+
+  private pruneOldBackups(safeId: string): void {
+    const entries = this.listBackupsForSafeId(safeId);
+    if (entries.length <= MAX_BACKUPS_PER_SESSION) return;
+    const toRemove = entries.slice(MAX_BACKUPS_PER_SESSION);
+    for (const entry of toRemove) {
+      try {
+        const filePath = resolveConfinedPath(this.backupsDir, `${safeId}.${entry.backupId}.snapshot.json`);
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      } catch {
+        // Ignore cleanup errors for individual old backups.
+      }
+    }
+  }
+
+  private listBackupsForSafeId(safeId: string): MemoryV4BackupEntry[] {
+    if (!fs.existsSync(this.backupsDir)) return [];
+    const prefix = `${safeId}.`;
+    const suffix = ".snapshot.json";
+    const files = fs
+      .readdirSync(this.backupsDir)
+      .filter((name) => name.startsWith(prefix) && name.endsWith(suffix));
+
+    const results: MemoryV4BackupEntry[] = [];
+    for (const name of files) {
+      const backupId = name.slice(prefix.length, name.length - suffix.length);
+      if (!/^[a-zA-Z0-9_-]+$/.test(backupId)) continue;
+      const fullPath = resolveConfinedPath(this.backupsDir, name);
+      const stat = fs.statSync(fullPath);
+      let snapshotVersion = 3;
+      const parts = backupId.split("_");
+      const reason = parts.slice(1).join("_") || "snapshot";
+      try {
+        const head = fs.readFileSync(fullPath, "utf8").slice(0, 128);
+        const match = head.match(/"version"\s*:\s*(\d+)/);
+        if (match) snapshotVersion = Number(match[1]);
+      } catch {
+        snapshotVersion = 0;
+      }
+      results.push({
+        backupId,
+        reason,
+        createdAt: stat.mtime.toISOString(),
+        sizeBytes: stat.size,
+        snapshotVersion,
+      });
+    }
+
+    return results.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  /**
+   * Attaches an optional Android ONNX ColBERT native bridge for a session.
+   * Server-side Node runtime does not execute `onnxruntime-android`; this hook
+   * exists for host/bridge testing and future Android/WebView integration.
+   */
+  public attachColbertBridge(sessionId: string, bridge: AndroidColbertBridge | null): void {
+    const state = this.getOrLoadSession(sessionId);
+    state.nativeBridge = bridge;
+  }
+
+  /**
+   * Reads the raw lorebook immutably, verifies SHA-256 before and after chunking
+   * and import, and stores ONLY derived memory records/index metadata in
+   * `data/memory-v4/`.
+   */
+  public syncLorebookReadOnly(
+    sessionId: string,
+    rawLorebook: string,
+    options?: { force?: boolean }
+  ): LorebookImmutabilityAudit {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+
+    const lorebookSha256Before = computeSha256(rawLorebook);
+    if (
+      !options?.force &&
+      state.lastLorebookHash === lorebookSha256Before &&
+      state.lastAudit
+    ) {
+      return state.lastAudit;
+    }
+
+    const chunks = splitImmutableLorebookIntoChunks(rawLorebook);
+    const sourceRevision = `sha256:${lorebookSha256Before.slice(0, 16)}`;
+
+    // Import into the v4.0 facade under a dedicated immutable namespace.
+    // Other sources (e.g. derived turns, curated episodes) remain preserved.
+    state.engine.importLorebookChunks(IMMUTABLE_LOREBOOK_NAMESPACE, chunks, sourceRevision);
+
+    const lorebookSha256After = computeSha256(rawLorebook);
+    if (lorebookSha256Before !== lorebookSha256After) {
+      throw new Error("CRITICAL: Immutable lorebook SHA-256 changed during sync.");
+    }
+
+    const audit: LorebookImmutabilityAudit = {
+      sessionId: safeId,
+      lorebookSha256Before,
+      lorebookSha256After,
+      unchanged: lorebookSha256Before === lorebookSha256After,
+      chunkCount: chunks.length,
+      sourceRevision,
+      syncedAt: new Date().toISOString(),
+    };
+
+    state.lastLorebookHash = lorebookSha256After;
+    state.lastAudit = audit;
+    this.persistSnapshot(safeId, state.engine);
+    this.persistAudit(safeId, audit);
+    return audit;
+  }
+
+  /**
+   * Builds bounded v4.0 roleplay context (memories, episodes, optional causal
+   * recall, country locks, and character voice directives) for one chat turn.
+   * Uses `AndroidColbertSemanticAdapter` when both a native bridge and loaded
+   * `.rpmi` index are present; otherwise falls back explicitly to BM25F.
+   */
+  public async buildContextForTurn(input: MemoryV4TurnOptions): Promise<MemoryV4TurnResult> {
+    const state = this.getOrLoadSession(input.sessionId);
+    const warnings: string[] = [];
+
+    let lorebookAudit: LorebookImmutabilityAudit | null = state.lastAudit;
+    if (typeof input.lorebook === "string" && input.lorebook.trim() !== "") {
+      lorebookAudit = this.syncLorebookReadOnly(input.sessionId, input.lorebook);
+    }
+
+    const perspectiveCharacterIds = parseIdList(input.perspectiveCharacterIds);
+    const activeSpeakerIds = parseIdList(input.activeSpeakerIds);
+    const addresseeIds = parseIdList(input.addresseeIds);
+
+    const contextOptions: MemoryContextOptions = {
+      tokenBudget: input.tokenBudget ?? 2400,
+      maxItems: input.maxItems ?? 10,
+      maxEpisodes: input.maxEpisodes ?? 4,
+      countTokens: estimateTokenCount,
+      strictKnowledge: Boolean(input.strictKnowledge),
+      perspectiveCharacterIds: perspectiveCharacterIds.length ? perspectiveCharacterIds : undefined,
+      includeSourceLabels: true,
+      includeStoryTime: true,
+      includeEpisodes: true,
+      recallFromEpisodeId: input.includeCausalRecall ? input.recallFromEpisodeId : undefined,
+    };
+
+    let context: MemoryContextResult;
+    let retrievalMode: "colbert-hybrid" | "bm25f-fallback" = "bm25f-fallback";
+
+    if (state.nativeBridge && state.semanticIndex && state.semanticIndex.size > 0) {
+      const adapter = new AndroidColbertSemanticAdapter(
+        state.engine,
+        state.semanticIndex,
+        state.nativeBridge
+      );
+      context = await adapter.buildContext(input.query, contextOptions);
+      const fellBack = context.warnings.some((w) => w.includes("BM25F fallback was used"));
+      retrievalMode = fellBack ? "bm25f-fallback" : "colbert-hybrid";
+    } else {
+      context = state.engine.buildContext(input.query, contextOptions);
+      if (!state.nativeBridge) {
+        warnings.push(
+          "ColBERT native Android ONNX bridge not attached in this runtime; BM25F/RRF lexical fallback used."
+        );
+      } else if (!state.semanticIndex || state.semanticIndex.size === 0) {
+        warnings.push(
+          "No .rpmi semantic sidecar vectors loaded for this session; BM25F/RRF lexical fallback used."
+        );
+      }
+    }
+
+    // Resolve voice directives only for explicitly registered speaker profiles
+    // so we never invent accents, dialects, or pronouns for unknown characters.
+    const voiceDirectives: VoiceDirective[] = [];
+    for (const speakerId of activeSpeakerIds) {
+      const directive = state.engine.buildVoiceDirective({
+        speakerId,
+        addresseeIds: addresseeIds.length ? addresseeIds : undefined,
+        sceneContext: input.sceneContext || "daily",
+        requestedLanguage: input.requestedLanguage,
+        environmentLanguage: input.environmentLanguage,
+      });
+      voiceDirectives.push(directive);
+      warnings.push(...directive.warnings);
+    }
+
+    const combinedWarnings = Array.from(new Set([...context.warnings, ...warnings]));
+
+    const blockParts: string[] = [];
+    if (context.items.length > 0 || context.episodeItems.length > 0 || context.narrativeBlock || context.geographicGuard) {
+      blockParts.push(context.memoryBlock);
+    }
+    if (voiceDirectives.length > 0) {
+      blockParts.push(voiceDirectives.map((d) => d.prompt).join("\n\n"));
+    }
+
+    return {
+      context,
+      voiceDirectives,
+      promptBlock: blockParts.join("\n\n").trim(),
+      retrievalMode,
+      countryLockIds: context.countryLockIds,
+      lorebookAudit,
+      warnings: combinedWarnings,
+    };
+  }
+
+  /**
+   * Validates generated assistant text against active country identity locks
+   * and speaker voice constraints. Does not rewrite or censor output.
+   */
+  public validateAssistantOutput(params: {
+    sessionId: string;
+    text: string;
+    expectedCountryIds?: string[];
+    allowedAdditionalCountryIds?: string[];
+    speakerChecks?: Array<{
+      speakerId: string;
+      text?: string;
+      addresseeIds?: string[];
+      sceneContext?: VoiceSceneContext;
+      requestedLanguage?: string;
+      environmentLanguage?: string;
+    }>;
+  }): MemoryV4OutputValidationResult {
+    const state = this.getOrLoadSession(params.sessionId);
+    const geography = state.engine.validateGeneratedGeography(
+      params.text,
+      params.expectedCountryIds || [],
+      params.allowedAdditionalCountryIds || []
+    );
+
+    const voices: VoiceValidationResult[] = [];
+    const warnings: string[] = [];
+
+    if (!geography.valid) {
+      warnings.push(
+        `Geographic identity mismatch detected: ${geography.mismatches.map((c) => c.canonicalName).join(", ")}`
+      );
+    }
+
+    for (const check of params.speakerChecks || []) {
+      const voiceRes = state.engine.validateGeneratedVoice(check.text ?? params.text, {
+        speakerId: check.speakerId,
+        addresseeIds: check.addresseeIds,
+        sceneContext: check.sceneContext || "daily",
+        requestedLanguage: check.requestedLanguage,
+        environmentLanguage: check.environmentLanguage,
+      });
+      voices.push(voiceRes);
+      for (const violation of voiceRes.violations) {
+        warnings.push(`[Voice ${check.speakerId}] ${violation.kind}: ${violation.matchedText}`);
+      }
+    }
+
+    return {
+      geography,
+      voices,
+      valid: geography.valid && voices.every((v) => v.valid),
+      warnings,
+    };
+  }
+
+  public getStatus(sessionId: string): MemoryV4SessionStatus {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    const backups = this.listBackupsForSafeId(safeId);
+    const warnings: string[] = [];
+    const hasColbert = Boolean(state.nativeBridge && state.semanticIndex && state.semanticIndex.size > 0);
+    if (!state.nativeBridge) {
+      warnings.push("Android ONNX ColBERT runner is not active in this web server environment; using BM25F/RRF fallback.");
+    }
+    if (!state.semanticIndex || state.semanticIndex.size === 0) {
+      warnings.push("No .rpmi semantic sidecar vectors are currently loaded.");
+    }
+
+    return {
+      sessionId: safeId,
+      engineVersion: "4.0",
+      snapshotSchemaVersion: 3,
+      recordsCount: state.engine.size,
+      revision: state.engine.currentRevision,
+      episodesCount: state.engine.episodes.list().length,
+      countriesCount: state.engine.geography.listCountries().length,
+      voiceProfiles: state.engine.voices.listProfiles().map((p) => p.characterId),
+      retrievalMode: hasColbert ? "colbert-hybrid" : "bm25f-fallback",
+      colbertModel: {
+        modelId: JINA_COLBERT_V2_ANDROID.modelId,
+        androidArtifactId: JINA_COLBERT_V2_ANDROID.androidArtifactId,
+        artifactBytes: JINA_COLBERT_V2_ANDROID.artifactBytes,
+        artifactSha256: JINA_COLBERT_V2_ANDROID.artifactSha256,
+        vectorDimension: JINA_COLBERT_V2_ANDROID.vectorDimension,
+        maxQueryTokens: JINA_COLBERT_V2_ANDROID.maxQueryTokens,
+        recommendedDocumentTokens: JINA_COLBERT_V2_ANDROID.recommendedDocumentTokens,
+        license: JINA_COLBERT_V2_ANDROID.license,
+        usage: JINA_COLBERT_V2_ANDROID.usage,
+        attribution: JINA_COLBERT_V2_ANDROID.attribution,
+        onnxRuntimeVersion: JINA_COLBERT_V2_ANDROID.androidRuntimeVersion,
+      },
+      semanticIndexLoaded: Boolean(state.semanticIndex),
+      semanticDocumentsCount: state.semanticIndex?.size ?? 0,
+      nativeBridgeAttached: Boolean(state.nativeBridge),
+      lastLorebookAudit: state.lastAudit,
+      backups,
+      warnings,
+    };
+  }
+
+  public createBackup(sessionId: string, reason: string = "manual"): MemoryV4BackupEntry {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    const snapshot = state.engine.toJSON();
+    const raw = JSON.stringify(snapshot, null, 2);
+    return this.writeBackupFromString(safeId, raw, reason, snapshot.version);
+  }
+
+  public exportSnapshot(sessionId: string): MemoryEngineSnapshot {
+    const state = this.getOrLoadSession(sessionId);
+    return state.engine.toJSON();
+  }
+
+  /**
+   * Restores a v1, v2, or v3 snapshot safely: creates a rollback backup of the
+   * current state first, migrates legacy snapshots to v3 via `fromJSON`, and
+   * persists atomically.
+   */
+  public restoreSnapshot(
+    sessionId: string,
+    payload: unknown,
+    reason: string = "restore"
+  ): { migratedFromVersion: number; snapshotVersion: 3; backupCreated: MemoryV4BackupEntry | null; status: MemoryV4SessionStatus } {
+    const { safeId, snapshotPath } = this.getSessionPaths(sessionId);
+    const validated = validateSnapshotPayload(payload);
+    const migratedFromVersion = validated.version;
+
+    // Validate before touching disk or memory state.
+    const nextEngine = RoleplayMemoryEngine.fromJSON(validated);
+
+    // Always capture rollback point before replacing persisted state.
+    let backupCreated: MemoryV4BackupEntry | null = null;
+    if (fs.existsSync(snapshotPath)) {
+      backupCreated = this.writeBackupFromFile(safeId, snapshotPath, `pre-${reason}`);
+    } else {
+      backupCreated = this.createBackup(sessionId, `pre-${reason}`);
+    }
+
+    const state = this.getOrLoadSession(sessionId);
+    state.engine = nextEngine;
+    this.persistSnapshot(safeId, nextEngine);
+
+    return {
+      migratedFromVersion,
+      snapshotVersion: 3,
+      backupCreated,
+      status: this.getStatus(sessionId),
+    };
+  }
+
+  public rollbackToBackup(
+    sessionId: string,
+    backupId?: string
+  ): { restoredBackupId: string; status: MemoryV4SessionStatus } {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const backups = this.listBackupsForSafeId(safeId);
+    if (backups.length === 0) {
+      throw new Error("No rollback backups exist for this session.");
+    }
+
+    const target = backupId ? backups.find((b) => b.backupId === backupId) : backups[0];
+    if (!target) {
+      throw new Error(`Backup not found: ${backupId}`);
+    }
+    if (!/^[a-zA-Z0-9_-]+$/.test(target.backupId)) {
+      throw new Error("Invalid backup ID.");
+    }
+
+    const backupFile = resolveConfinedPath(this.backupsDir, `${safeId}.${target.backupId}.snapshot.json`);
+    const raw = fs.readFileSync(backupFile, "utf8");
+    const parsed = validateSnapshotPayload(JSON.parse(raw));
+    const nextEngine = RoleplayMemoryEngine.fromJSON(parsed);
+
+    const state = this.getOrLoadSession(sessionId);
+    state.engine = nextEngine;
+    this.persistSnapshot(safeId, nextEngine);
+
+    return {
+      restoredBackupId: target.backupId,
+      status: this.getStatus(sessionId),
+    };
+  }
+
+  public exportRpmiSidecar(sessionId: string): Uint8Array | null {
+    const state = this.getOrLoadSession(sessionId);
+    if (!state.semanticIndex) return null;
+    return state.semanticIndex.toBinary();
+  }
+
+  public importRpmiSidecar(sessionId: string, binary: Uint8Array): { documentsCount: number; revision: number } {
+    const { safeId, sidecarPath } = this.getSessionPaths(sessionId);
+    const index = SemanticRetrievalIndex.fromBinary(binary);
+    const state = this.getOrLoadSession(sessionId);
+    this.ensureDirs();
+    const tmp = resolveConfinedPath(this.baseDir, `${safeId}.semantic.rpmi.tmp`);
+    fs.writeFileSync(tmp, Buffer.from(binary));
+    fs.renameSync(tmp, sidecarPath);
+    state.semanticIndex = index;
+    return {
+      documentsCount: index.size,
+      revision: index.currentRevision,
+    };
+  }
+}
+
+export const memoryV4Manager = new MemoryV4HostManager();

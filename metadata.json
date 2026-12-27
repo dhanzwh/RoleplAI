@@ -1,0 +1,6 @@
+{
+  "name": "Remix: Tavern Gemini Roleplay",
+  "description": "A roleplay chatbot UI with Tavern PNG character support, Gemini API integration, customizable chat wallpaper backgrounds with manual opacity, and transparent menus.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
