@@ -174,7 +174,9 @@ interface SessionState {
   lastAudit: LorebookImmutabilityAudit | null;
 }
 
-const DEFAULT_BASE_DIR = path.resolve(process.cwd(), "data", "memory-v4");
+const DEFAULT_BASE_DIR = process.env.ROLEPLAI_DATA_DIR
+  ? path.resolve(process.env.ROLEPLAI_DATA_DIR, "memory-v4")
+  : path.resolve(process.cwd(), "data", "memory-v4");
 const MAX_BACKUPS_PER_SESSION = 20;
 const IMMUTABLE_LOREBOOK_NAMESPACE = "lorebook:immutable";
 
