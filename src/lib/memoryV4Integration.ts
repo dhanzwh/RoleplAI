@@ -34,7 +34,7 @@ import type { Chunk } from "./memoryV4/lorebookSearch";
 import { createNpcProfileCandidatesFromLorebook } from "./memoryV4/npcProfile";
 import type { NpcProfileEvolution, NpcProfileReviewStatus } from "./memoryV4/npcProfile";
 import type { WorldEntityInput, WorldFactInput, WorldReviewStatus } from "./memoryV4/temporalWorldState";
-import type { KnowledgeEvent, KnowledgeUtteranceInput } from "./memoryV4/knowledgeGraph";
+import type { KnowledgeEvent, KnowledgeEventInput, KnowledgeUtteranceInput } from "./memoryV4/knowledgeGraph";
 import type { MemoryIngestInput, MemoryRecord, MemoryReviewStatus } from "./memoryV4/memoryIntelligence";
 import type { StoryTimeAnchorInput } from "./memoryV4/relativeStoryTime";
 import {
@@ -735,6 +735,10 @@ export class MemoryV4HostManager {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.knowledge.registerCharacter(input); this.persistSnapshot(safeId,state.engine); return result;
   }
+  public registerKnowledgeEvent(sessionId:string,input:Omit<KnowledgeEventInput,'time'> & {time:string|number}):KnowledgeEvent {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.recordKnowledgeEvent(input); this.persistSnapshot(safeId,state.engine); return result;
+  }
   public recordKnowledgeUtterance(sessionId:string,input:Omit<KnowledgeUtteranceInput,'time'> & {time:string|number}):KnowledgeEvent {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.recordKnowledgeUtterance(input); this.persistSnapshot(safeId,state.engine); return result;
@@ -747,15 +751,15 @@ export class MemoryV4HostManager {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.recordKnowledgeTelling(input.fromCharacterId,input.toCharacterId,input.eventId,input.factIds ?? [],input.evidence,input.viaEventId); this.persistSnapshot(safeId,state.engine); return result;
   }
-  public recordKnowledgeReport(sessionId:string,input:{id:string;reporterId:string;recipientId:string;knowledgeId:string;evidence:string;time?:string|number;place?:string;confidence?:number}):KnowledgeEvent {
+  public recordKnowledgeReport(sessionId:string,input:{id:string;reporterId:string;recipientId:string;knowledgeId:string;evidence:string;time:string|number;place?:string;confidence?:number}):KnowledgeEvent {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.recordKnowledgeReport(input); this.persistSnapshot(safeId,state.engine); return result;
   }
-  public recordKnowledgeRumor(sessionId:string,input:{id:string;recipientId:string;claim:string;sourceCharacterId?:string;evidence?:string;confidence?:number;time?:string|number;place?:string}):KnowledgeEvent {
+  public recordKnowledgeRumor(sessionId:string,input:{id:string;recipientId:string;claim:string;sourceCharacterId?:string;evidence?:string;confidence?:number;time:string|number;place?:string}):KnowledgeEvent {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.recordKnowledgeRumor(input); this.persistSnapshot(safeId,state.engine); return result;
   }
-  public recordKnowledgeInference(sessionId:string,input:{id:string;characterId:string;claim:string;basedOnKnowledgeIds:string[];evidence:string;confidence?:number;time?:string|number;place?:string}):KnowledgeEvent {
+  public recordKnowledgeInference(sessionId:string,input:{id:string;characterId:string;claim:string;basedOnKnowledgeIds:string[];evidence:string;confidence?:number;time:string|number;place?:string}):KnowledgeEvent {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.recordKnowledgeInference(input); this.persistSnapshot(safeId,state.engine); return result;
   }
