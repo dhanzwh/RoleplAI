@@ -4,6 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -123,8 +126,8 @@ internal class RoleplAIApi {
         )
         val summary = result.optString("summary")
         if (summary.isBlank()) throw IOException("The summarizer returned an empty memory summary.")
-        val timestamp = java.time.Instant.ofEpochMilli(message.createdAt).toString()
-        val entry = "\\n\\n## ${message.id} • ${session.characterName.ifBlank { session.name }} • ${timestamp}\\n${summary}"
+        val timestamp = result.optJSONObject("storyTimestamp")?.optString("formatted").orEmpty()
+        val entry = "\n\n## \${message.id} • \${session.characterName.ifBlank { session.name }} • \${timestamp}\n\${summary}"
         val updatedLorebook = session.lorebook.trimEnd() + entry
         post(
             backend,
