@@ -782,6 +782,9 @@ export class MemoryV4HostManager {
       strictKnowledge: Boolean(input.strictKnowledge),
       perspectiveCharacterIds: perspectiveCharacterIds.length ? perspectiveCharacterIds : undefined,
       identityCharacterIds: activeSpeakerIds.length ? activeSpeakerIds : undefined,
+      activeWorldEntityIds: parseIdList(input.activeWorldEntityIds),
+      includeWorldEvolution: input.includeWorldEvolution,
+      includePlannedWorldChanges: input.includePlannedWorldChanges,
       includeSourceLabels: true,
       includeStoryTime: true,
       includeEpisodes: true,
@@ -832,7 +835,7 @@ export class MemoryV4HostManager {
     const combinedWarnings = Array.from(new Set([...context.warnings, ...warnings]));
 
     const blockParts: string[] = [];
-    if (context.items.length > 0 || context.episodeItems.length > 0 || context.narrativeBlock || context.geographicGuard) {
+    if (context.items.length > 0 || context.episodeItems.length > 0 || context.narrativeBlock || context.geographicGuard || context.worldEvolutionBlock || context.knowledgeBlock || activeSpeakerIds.length > 0 || perspectiveCharacterIds.length > 0) {
       blockParts.push(context.memoryBlock);
     }
     if (voiceDirectives.length > 0) {
