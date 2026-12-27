@@ -582,7 +582,14 @@ export class MemoryV4HostManager {
     const { safeId } = this.getSessionPaths(sessionId);
     const state = this.getOrLoadSession(sessionId);
     let recordsCount = 0;
-    for (const input of inputs) recordsCount += state.engine.ingest(input).records.length;
+    for (const input of inputs) {
+      const existing = state.engine.list(input.id);
+      const revisionChanged = existing.some((record) => record.sourceRevision !== input.sourceRevision);
+      if (revisionChanged && state.semanticIndex) {
+        for (const record of existing) state.semanticIndex.remove(record.id);
+      }
+      recordsCount += state.engine.ingest(input).records.length;
+    }
     if (inputs.length > 0) this.persistSnapshot(safeId, state.engine);
     return { sourcesCount: inputs.length, recordsCount, revision: state.engine.currentRevision };
   }
@@ -592,6 +599,11 @@ export class MemoryV4HostManager {
   ): { recordsCount: number; revision: number; sourceId: string } {
     const { safeId } = this.getSessionPaths(sessionId);
     const state = this.getOrLoadSession(sessionId);
+    const existing = state.engine.list(input.id);
+    const revisionChanged = existing.some((record) => record.sourceRevision !== input.sourceRevision);
+    if (revisionChanged && state.semanticIndex) {
+      for (const record of existing) state.semanticIndex.remove(record.id);
+    }
     const result = state.engine.ingest(input);
     this.persistSnapshot(safeId, state.engine);
     return {
@@ -611,7 +623,9 @@ export class MemoryV4HostManager {
   ): { removedCount: number; revision: number } {
     const { safeId } = this.getSessionPaths(sessionId);
     const state = this.getOrLoadSession(sessionId);
-    const removedCount = state.engine.removeSource(sourceId).length;
+    const removedIds = state.engine.removeSource(sourceId);
+    if (state.semanticIndex) for (const id of removedIds) state.semanticIndex.remove(id);
+    const removedCount = removedIds.length;
     if (removedCount > 0) this.persistSnapshot(safeId, state.engine);
     return { removedCount, revision: state.engine.currentRevision };
   }
