@@ -55,7 +55,7 @@ await rm(appAssets, { recursive: true, force: true });
 await mkdir(appAssets, { recursive: true });
 await cp(path.join(work, "dist"), path.join(appAssets, "dist"), { recursive: true });
 await cp(path.join(work, "node_modules"), path.join(appAssets, "node_modules"), { recursive: true });
-await cp(path.join(root, "android-app/app/src/main/assets/roleplai/bootstrap.cjs"), path.join(appAssets, "bootstrap.cjs"));
+await cp(path.join(root, "android-app/bootstrap.cjs"), path.join(appAssets, "bootstrap.cjs"));
 
 const files = [];
 async function walk(directory, prefix = "") {

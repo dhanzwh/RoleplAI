@@ -5,6 +5,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val roleplaiVersion = providers.gradleProperty("roleplaiVersion").orElse("0.1.0").get()
+val versionParts = Regex("""^(\\d+)\\.(\\d+)\\.(\\d+).*""").matchEntire(roleplaiVersion)
+    ?: throw GradleException("Invalid RoleplAI Android version: $roleplaiVersion")
+val versionCodeValue = versionParts.groupValues[1].toInt() * 10000 +
+    versionParts.groupValues[2].toInt() * 100 + versionParts.groupValues[3].toInt()
+
 android {
     namespace = "com.dhanzwh.roleplai"
     compileSdk = 35
@@ -14,8 +20,8 @@ android {
         applicationId = "com.dhanzwh.roleplai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = versionCodeValue
+        versionName = roleplaiVersion
 
         ndk { abiFilters += "arm64-v8a" }
 
@@ -52,6 +58,7 @@ android {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.01.00"))
     implementation("androidx.activity:activity-compose:1.10.0")
+    implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")

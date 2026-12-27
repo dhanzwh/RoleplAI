@@ -2,26 +2,9 @@ name: Android APK
 
 on:
   pull_request:
-    paths:
-      - "android-app/**"
-      - "scripts/build-android-runtime.mjs"
-      - "scripts/fetch-libnode-android.sh"
-      - "server.ts"
-      - "src/lib/memoryV4Integration.ts"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/android-apk.yml"
+    branches: [main]
   push:
     branches: [main]
-    paths:
-      - "android-app/**"
-      - "scripts/build-android-runtime.mjs"
-      - "scripts/fetch-libnode-android.sh"
-      - "server.ts"
-      - "src/lib/memoryV4Integration.ts"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/android-apk.yml"
     tags:
       - "android-v*"
   workflow_dispatch:
@@ -81,7 +64,12 @@ jobs:
 
       - name: Build installable arm64 APK
         run: |
-          VERSION="${{ github.event.inputs.version || '0.1.0' }}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+          else
+            VERSION="${GITHUB_REF_NAME#android-v}"
+            VERSION="${VERSION#v}"
+          fi
           gradle -p android-app --no-daemon --stacktrace -ProleplaiVersion="$VERSION" assembleDebug
           mkdir -p release
           cp android-app/app/build/outputs/apk/debug/app-debug.apk "release/RoleplAI-${VERSION}-arm64-debug.apk"
