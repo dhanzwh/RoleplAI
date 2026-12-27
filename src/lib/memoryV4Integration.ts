@@ -807,7 +807,7 @@ export class MemoryV4HostManager {
 
     return {
       sessionId: safeId,
-      engineVersion: "4.4",
+      engineVersion: "4.5",
       snapshotSchemaVersion: 3,
       recordsCount: state.engine.size,
       revision: state.engine.currentRevision,
