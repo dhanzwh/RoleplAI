@@ -1,3 +1,12 @@
+# v4.9 — Campaign Genre, Purpose & Presentation Recognition
+
+- Vendored canonical roleplayMode.ts and v4.9 roleplayMemoryEngine.ts byte-for-byte from the engine repository.
+- Added deterministic mode recognition before generation, with explicit switching between D&D/tabletop RPG and modern CEO/business simulation formats.
+- Injected the active presentation contract into the generation system prompt independently of memory-v4 shadow/v4 retrieval mode.
+- Added GET/POST/DELETE session APIs to inspect, configure, and clear the roleplay presentation profile.
+- Upgraded app snapshot validation/status/migration to v6 and retained v1-v5 compatibility with pre-migration backups.
+- Added v4.9 integration documentation. No RPG rules or action adjudication are implemented yet; no original lorebook content is modified.
+
 # v4.8 — World State Grounding & Scene Causality
 
 - Synced canonical environmental grounding and context integration from the engine repository.
