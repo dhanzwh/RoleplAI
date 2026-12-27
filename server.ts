@@ -993,7 +993,7 @@ SANGAT PENTING:
       if (!recordId || typeof reviewStatus !== "string" || !allowed.has(reviewStatus)) {
         return res.status(400).json({ success: false, error: "recordId and a valid reviewStatus are required" });
       }
-      memoryV4Manager.reviewMemoryRecord(req.params.sessionId, recordId, reviewStatus as any);
+      memoryV4Manager.reviewMemoryRecord(req.params.sessionId, recordId, reviewStatus as "candidate" | "accepted" | "disputed" | "rejected" | "archived");
       return res.json({ success: true, status: memoryV4Manager.getStatus(req.params.sessionId) });
     } catch (error: any) {
       return res.status(400).json({ success: false, error: error?.message || String(error) });
