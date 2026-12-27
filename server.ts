@@ -1077,7 +1077,8 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
   });
   app.get("/api/memory-v4/:sessionId/world/facts", (req,res) => {
     try {
-      const asOf=typeof req.query.asOf==="string"?Number(req.query.asOf):undefined;
+      const asOf=typeof req.query.asOf==="string"?(Number.isFinite(Number(req.query.asOf))?Number(req.query.asOf):Date.parse(req.query.asOf)):undefined;
+      if(req.query.asOf!==undefined&&!Number.isFinite(asOf)) return res.status(400).json({success:false,error:"asOf must be a Unix-millisecond timestamp or parseable fictional date"});
       const facts=memoryV4Manager.listWorldFacts(req.params.sessionId,{subjectId:typeof req.query.subjectId==="string"?req.query.subjectId:undefined,predicate:typeof req.query.predicate==="string"?req.query.predicate:undefined,asOf,includePlanned:req.query.includePlanned==="true",includeDisputed:req.query.includeDisputed==="true",includeCandidates:req.query.includeCandidates==="true"});
       return res.json({success:true,facts});
     } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
