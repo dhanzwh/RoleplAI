@@ -1,6 +1,9 @@
 package com.dhanzwh.roleplai
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -44,7 +47,11 @@ internal class RoleplAIApi {
             .post(payload.toString().toRequestBody(JSON))
             .build()
 
-        client.newCall(request).execute().use { response ->
+        val call = client.newCall(request)
+        currentCoroutineContext().job.invokeOnCompletion { cause ->
+            if (cause is CancellationException) call.cancel()
+        }
+        call.execute().use { response ->
             if (!response.isSuccessful) {
                 val body = response.body?.string().orEmpty()
                 throw IOException("Chat request failed (${response.code}): ${body.take(500)}")

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.media.MediaPlayer
+import android.os.PowerManager
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -144,8 +145,11 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
 
         chatJob?.cancel()
         chatJob = viewModelScope.launch {
+            val wakeLock = (getApplication<Application>().getSystemService(Context.POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RoleplAI::Generation")
             try {
-                api.streamChat(backend, updated, settings) { event ->
+                wakeLock.acquire(10 * 60 * 1000L)
+                api.streamChat(backend, updated, settings.copy(systemPrompt = active.systemPrompt.ifBlank { settings.systemPrompt })) { event ->
                     val type = event.optString("type")
                     when (type) {
                         "text" -> appendAssistant(assistantMessage.id, event.optString("text"))
@@ -161,13 +165,32 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
                         }
                     }
                 }
-                mutableState.value.activeSession?.let { store.saveSession(it) }
+                val completedSession = mutableState.value.sessions.firstOrNull { it.id == active.id }
+                val completedMessage = completedSession?.messages?.firstOrNull { it.id == assistantMessage.id }
+                if (completedSession != null && completedMessage != null) {
+                    store.saveSession(completedSession)
+                    if (settings.autoSummarize && completedMessage.text.isNotBlank()) {
+                        runCatching { api.summarizeAndIndex(backend, completedMessage, completedSession, settings) }
+                            .onSuccess { (summary, updatedLorebook) ->
+                                val indexed = completedSession.copy(
+                                    lorebook = updatedLorebook,
+                                    messages = completedSession.messages.map { if (it.id == completedMessage.id) it.copy(summary = summary) else it },
+                                    updatedAt = System.currentTimeMillis()
+                                )
+                                replaceSession(indexed)
+                            }
+                            .onFailure { error ->
+                                mutableState.update { it.copy(notice = "Auto-summary skipped: ${error.message}") }
+                            }
+                    }
+                }
             } catch (error: Throwable) {
                 if (error !is kotlinx.coroutines.CancellationException) {
                     updateAssistantWarning(assistantMessage.id, error.message ?: "Chat request failed.")
                     mutableState.update { it.copy(error = error.message ?: "Chat request failed.") }
                 }
             } finally {
+                if (wakeLock.isHeld) wakeLock.release()
                 mutableState.update { it.copy(isSending = false) }
             }
         }
@@ -207,9 +230,10 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
         val message = session.messages.firstOrNull { it.id == messageId } ?: return
         val backend = snapshot.backend as? BackendStatus.Ready ?: return
         viewModelScope.launch {
-            runCatching { api.summarize(backend, message.text, session, snapshot.settings) }
-                .onSuccess { summary ->
+            runCatching { api.summarizeAndIndex(backend, message, session, snapshot.settings) }
+                .onSuccess { (summary, updatedLorebook) ->
                     val updated = session.copy(
+                        lorebook = updatedLorebook,
                         messages = session.messages.map { if (it.id == messageId) it.copy(summary = summary) else it },
                         updatedAt = System.currentTimeMillis()
                     )
@@ -224,7 +248,7 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
         val session = snapshot.activeSession ?: return
         val message = session.messages.firstOrNull { it.id == messageId } ?: return
         val backend = snapshot.backend as? BackendStatus.Ready ?: return
-        if (message.text.isBlank()) return
+        if (message.text.isBlank() || !snapshot.settings.ttsEnabled) return
         viewModelScope.launch {
             try {
                 val bytes = api.tts(backend, message.text, snapshot.settings)
