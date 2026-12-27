@@ -107,11 +107,12 @@ Before using private facts in a character's generation context, check what that 
 
 Use explicit APIs:
 - POST /api/memory-v4/:sessionId/npc-knowledge/characters
+- POST /api/memory-v4/:sessionId/npc-knowledge/events (requires a fictional timestamp and explicit participants/witnesses)
 - POST /api/memory-v4/:sessionId/npc-knowledge/utterance (requires a fictional timestamp and exact heardBy IDs)\n- POST /api/memory-v4/:sessionId/npc-knowledge/witness
 - POST /api/memory-v4/:sessionId/npc-knowledge/telling (requires a separately registered viaEventId conversation/utterance event with its fictional story timestamp)
-- POST /api/memory-v4/:sessionId/npc-knowledge/report
-- POST /api/memory-v4/:sessionId/npc-knowledge/rumor
-- POST /api/memory-v4/:sessionId/npc-knowledge/inference
+- POST /api/memory-v4/:sessionId/npc-knowledge/report (requires a fictional timestamp)
+- POST /api/memory-v4/:sessionId/npc-knowledge/rumor (requires a fictional timestamp)
+- POST /api/memory-v4/:sessionId/npc-knowledge/inference (requires a fictional timestamp)
 - GET /api/memory-v4/:sessionId/npc-knowledge/:characterId?asOf=...
 
 Knowledge distinctions:
