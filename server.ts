@@ -1154,6 +1154,31 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
       return res.json({success:true,character});
     } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
   });
+  app.post("/api/memory-v4/:sessionId/npc-knowledge/utterance", (req,res) => {
+    try {
+      const body=req.body||{};
+      const storyTimeValid=(typeof body.time==="number"&&Number.isFinite(body.time))||(typeof body.time==="string"&&Number.isFinite(Date.parse(body.time)));
+      if(typeof body.id!=="string"||typeof body.speakerId!=="string"||typeof body.text!=="string"||!Array.isArray(body.heardBy)||!body.heardBy.every((id:any)=>typeof id==="string")||!storyTimeValid) {
+        return res.status(400).json({success:false,error:"id, speakerId, text, heardBy string array, and a parseable fictional story time are required"});
+      }
+      const event=memoryV4Manager.recordKnowledgeUtterance(req.params.sessionId,{
+        id:body.id,
+        speakerId:body.speakerId,
+        text:body.text,
+        heardBy:body.heardBy,
+        time:body.time,
+        place:typeof body.place==="string"?body.place:undefined,
+        factIds:Array.isArray(body.factIds)?body.factIds:undefined,
+        facts:Array.isArray(body.facts)?body.facts:undefined,
+        participantIds:Array.isArray(body.participantIds)?body.participantIds:undefined,
+        visibility:body.visibility==="public"?"public":"private",
+        sourceChunkIds:Array.isArray(body.sourceChunkIds)?body.sourceChunkIds:undefined,
+        identifiedSpeakerTo:Array.isArray(body.identifiedSpeakerTo)?body.identifiedSpeakerTo:undefined,
+      });
+      return res.json({success:true,event});
+    } catch(error:any){return res.status(400).json({success:false,error:error?.message||String(error)});}
+  });
+
   app.post("/api/memory-v4/:sessionId/npc-knowledge/witness", (req,res) => {
     try {
       const body=req.body||{};
