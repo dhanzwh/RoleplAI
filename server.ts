@@ -1009,6 +1009,49 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
     }
   });
 
+  // v4.6 NPC identity and explicit relationship registry. Profiles default to candidate until reviewed.
+  app.get("/api/memory-v4/:sessionId/npc-profiles", (req, res) => {
+    try {
+      return res.json({ success: true, profiles: memoryV4Manager.listNpcProfiles(req.params.sessionId) });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
+  app.post("/api/memory-v4/:sessionId/npc-profiles", (req, res) => {
+    try {
+      const body = req.body || {};
+      const allowed = new Set(["candidate", "accepted", "disputed", "rejected", "archived"]);
+      const requestedStatus = typeof body.reviewStatus === "string" && allowed.has(body.reviewStatus) ? body.reviewStatus : "candidate";
+      const profile = memoryV4Manager.registerNpcProfile(req.params.sessionId, { ...body, reviewStatus: requestedStatus });
+      return res.json({ success: true, profile, status: memoryV4Manager.getStatus(req.params.sessionId) });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
+  app.get("/api/memory-v4/:sessionId/npc-relationships", (req, res) => {
+    try {
+      return res.json({ success: true, relationships: memoryV4Manager.listNpcRelationships(req.params.sessionId) });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
+  app.post("/api/memory-v4/:sessionId/npc-relationships", (req, res) => {
+    try {
+      const body = req.body || {};
+      const allowed = new Set(["BIOLOGICAL_PARENT_OF", "BIOLOGICAL_CHILD_OF", "BIOLOGICAL_SIBLING_OF", "OLDER_SIBLING_OF", "YOUNGER_SIBLING_OF", "ADOPTIVE_PARENT_OF", "SPOUSE_OF", "PARENT_IN_LAW_OF", "CHILD_IN_LAW_OF", "FRIEND_OF", "COLLEAGUE_OF", "REPORTS_TO", "TRUSTED_AIDE_OF", "WORKS_AS", "NOT_BIOLOGICAL_SIBLING_OF"]);
+      if (typeof body.from !== "string" || typeof body.to !== "string" || typeof body.relation !== "string" || !allowed.has(body.relation) || typeof body.source !== "string") {
+        return res.status(400).json({ success: false, error: "from, to, source, and a supported explicit relation are required" });
+      }
+      const relationship = memoryV4Manager.registerNpcRelationship(req.params.sessionId, { from: body.from, to: body.to, relation: body.relation, source: body.source, confidence: typeof body.confidence === "number" ? body.confidence : undefined, note: typeof body.note === "string" ? body.note : undefined });
+      return res.json({ success: true, relationship, status: memoryV4Manager.getStatus(req.params.sessionId) });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
   // v4.4 source lifecycle hooks for host edit/delete/rewind and candidate review UI.
   app.post("/api/memory-v4/:sessionId/source/remove", (req, res) => {
     try {
