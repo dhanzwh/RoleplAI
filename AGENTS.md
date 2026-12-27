@@ -107,7 +107,7 @@ Before using private facts in a character's generation context, check what that 
 
 Use explicit APIs:
 - POST /api/memory-v4/:sessionId/npc-knowledge/characters
-- POST /api/memory-v4/:sessionId/npc-knowledge/witness
+- POST /api/memory-v4/:sessionId/npc-knowledge/utterance (requires a fictional timestamp and exact heardBy IDs)\n- POST /api/memory-v4/:sessionId/npc-knowledge/witness
 - POST /api/memory-v4/:sessionId/npc-knowledge/telling (requires a separately registered viaEventId conversation/utterance event with its fictional story timestamp)
 - POST /api/memory-v4/:sessionId/npc-knowledge/report
 - POST /api/memory-v4/:sessionId/npc-knowledge/rumor
@@ -121,7 +121,7 @@ Knowledge distinctions:
 - Inference: a character's own conclusion from information already known to that character. It is not an objective fact.
 - Read/public/manual: use only when the source and access conditions explicitly support it.
 
-A report must not be sent by a character who does not already know the information. An inference must cite knowledge IDs already known to the character. Scene presence, family ties, employment, relationship status, name mentions, or shared location alone never grant knowledge. For a historical telling, register the actual conversation/utterance as a separate event with the fictional timestamp and provide its ID as viaEventId. Never substitute the source event's original date for a later telling date. Historical retrieval fails closed for private grants whose source event or time is missing.
+A report must not be sent by a character who does not already know the information. An inference must cite knowledge IDs already known to the character. Scene presence, family ties, employment, relationship status, name mentions, or shared location alone never grant knowledge. For a historical telling, first register the actual conversation using npc-knowledge/utterance with the exact speakerId, heardBy IDs, text, and fictional timestamp. Then pass its returned event ID as viaEventId to npc-knowledge/telling. Never substitute the source event's original date for a later telling date. Historical retrieval fails closed for private grants whose source event or time is missing.
 
 ## Snapshot and source safety
 
