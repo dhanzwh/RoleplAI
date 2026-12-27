@@ -322,8 +322,8 @@ function validateSnapshotPayload(payload: unknown): AnyMemoryV4Snapshot {
   }
   const obj = payload as Record<string, unknown>;
   const version = obj.version;
-  if (version !== 1 && version !== 2 && version !== 3 && version !== 4) {
-    throw new Error(`Unsupported Memory Engine snapshot version: ${String(version)}. Expected 1, 2, 3, or 4.`);
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5) {
+    throw new Error(`Unsupported Memory Engine snapshot version: ${String(version)}. Expected 1, 2, 3, 4, or 5.`);
   }
   if (!Array.isArray(obj.records)) {
     throw new Error("Snapshot is missing valid 'records' array.");
@@ -374,12 +374,11 @@ export class MemoryV4HostManager {
       try {
         const raw = fs.readFileSync(snapshotPath, "utf8");
         const parsed = validateSnapshotPayload(JSON.parse(raw));
-        // If loading a legacy v1 or v2 snapshot, take a safety backup before upgrading.
-        if (parsed.version !== 3) {
-          this.writeBackupFromFile(safeId, snapshotPath, `pre-migration-v${parsed.version}-to-v3`);
+        if (parsed.version !== 5) {
+          this.writeBackupFromFile(safeId, snapshotPath, `pre-migration-v${parsed.version}-to-v5`);
         }
         engine = RoleplayMemoryEngine.fromJSON(parsed);
-        if (parsed.version !== 3) {
+        if (parsed.version !== 5) {
           this.persistSnapshot(safeId, engine);
         }
       } catch (err) {
@@ -862,8 +861,8 @@ export class MemoryV4HostManager {
 
     return {
       sessionId: safeId,
-      engineVersion: "4.6",
-      snapshotSchemaVersion: 4,
+      engineVersion: "4.7",
+      snapshotSchemaVersion: 5,
       recordsCount: state.engine.size,
       revision: state.engine.currentRevision,
       episodesCount: state.engine.episodes.list().length,
@@ -871,6 +870,10 @@ export class MemoryV4HostManager {
       voiceProfiles: state.engine.voices.listProfiles().map((p) => p.characterId),
       npcProfiles: state.engine.npcProfiles.list().map((p) => p.characterId),
       socialRelationships: state.engine.social.toJSON().edges.length,
+      worldEntities: state.engine.worldState.listEntities().length,
+      activeWorldFacts: state.engine.worldState.query().length,
+      npcProfileEvolutions: state.engine.npcProfiles.listEvolutions().length,
+      npcKnowledgeGrants: state.engine.knowledge.toJSON().grants.length,
       retrievalMode: hasColbert ? "colbert-hybrid" : "bm25f-fallback",
       colbertModel: {
         modelId: JINA_COLBERT_V2_ANDROID.modelId,
@@ -938,7 +941,7 @@ export class MemoryV4HostManager {
 
     return {
       migratedFromVersion,
-      snapshotVersion: 4,
+      snapshotVersion: 5,
       backupCreated,
       status: this.getStatus(sessionId),
     };
