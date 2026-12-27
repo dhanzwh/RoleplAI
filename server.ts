@@ -386,6 +386,25 @@ async function startServer() {
 
   app.use(express.json({ limit: "50mb" }));
 
+  // Native Android runs the complete Express backend on a random loopback port.
+  // Require a per-process secret for every request so other apps on the device
+  // cannot probe the local API even if they discover the port.
+  if (isMobileRuntime) {
+    const mobileToken = process.env.ROLEPLAI_MOBILE_TOKEN || "";
+    if (mobileToken.length < 32) {
+      throw new Error("ROLEPLAI_MOBILE_TOKEN must contain at least 32 characters in Android mode.");
+    }
+    const expectedToken = Buffer.from(mobileToken, "utf8");
+    app.use((req, res, next) => {
+      const suppliedToken = req.get("X-RoleplAI-Mobile-Token") || "";
+      const supplied = Buffer.from(suppliedToken, "utf8");
+      if (supplied.length !== expectedToken.length || !crypto.timingSafeEqual(supplied, expectedToken)) {
+        return res.status(401).json({ error: "Unauthorized local Android runtime request." });
+      }
+      return next();
+    });
+  }
+
   // API Check/Health Endpoint
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
