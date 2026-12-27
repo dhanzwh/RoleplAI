@@ -436,6 +436,13 @@ async function startServer() {
       const summarySourceRef = typeof sourceBubbleId === "string" && sourceBubbleId.trim() ? sourceBubbleId.trim() : `summary:${crypto.createHash("sha256").update(String(text || "")).digest("hex").slice(0, 16)}`;
       const buildStructuredSummaryResponse = (raw: string) => {
         const structuredSummary = parseStructuredMemorySummary(raw, summarySourceRef);
+        // Model output is never allowed to self-approve claims or invent provenance IDs.
+        for (const section of structuredSummary.sections) {
+          for (const item of section.items) {
+            item.reviewStatus = "candidate";
+            item.sourceRefs = [summarySourceRef];
+          }
+        }
         if (!structuredSummary.storyTimeLabel && storyTimestamp?.source !== "fallback") {
           structuredSummary.storyTimeLabel = storyTimestamp.formatted;
         }
