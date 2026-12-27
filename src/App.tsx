@@ -391,6 +391,7 @@ const MessageItem = memo(({
   const [hasCache, setHasCache] = useState(false);
   const [isStatsExpanded, setIsStatsExpanded] = useState(false);
   const [isThoughtExpanded, setIsThoughtExpanded] = useState(false);
+  const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -508,6 +509,17 @@ const MessageItem = memo(({
                 {msg.text && (
                   <div className="markdown-body max-w-none break-words overflow-hidden">
                     <ReactMarkdown>{msg.text}</ReactMarkdown>
+                  </div>
+                )}
+                {msg.role === "model" && msg.summary && isSummaryExpanded && (
+                  <div className="mt-3 rounded-xl border border-emerald-800/40 bg-emerald-950/20 p-3.5 text-left animate-in fade-in duration-150">
+                    <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-emerald-900/50">
+                      <span className="text-[10px] uppercase tracking-wider font-bold text-emerald-300">Grouped memory summary</span>
+                      <span className="text-[9px] text-emerald-400/70">v4.5 · candidate evidence</span>
+                    </div>
+                    <div className="markdown-body text-[12.5px] leading-relaxed text-emerald-50/90">
+                      <ReactMarkdown>{msg.summary}</ReactMarkdown>
+                    </div>
                   </div>
                 )}
 
@@ -740,6 +752,18 @@ const MessageItem = memo(({
               )}
               {msg.role === "model" && (
                 <>
+                  {(msg.isSummarized || msg.summary) && (
+                    <button
+                      type="button"
+                      onClick={() => setIsSummaryExpanded(prev => !prev)}
+                      className="text-emerald-300 hover:text-emerald-100 font-medium text-xs flex items-center gap-1 px-2 py-1 bg-emerald-950/30 hover:bg-emerald-950/60 border border-emerald-900/40 rounded transition-colors cursor-pointer"
+                      title={isSummaryExpanded ? "Ciutkan grouped memory" : "Tampilkan grouped memory"}
+                    >
+                      <Layers className="w-3 h-3" />
+                      <span>{isSummaryExpanded ? "Hide Memory" : "View Memory"}</span>
+                      <ChevronDown className={cn("w-3 h-3 transition-transform", isSummaryExpanded && "rotate-180")} />
+                    </button>
+                  )}
                   {(msg.isSummarized || msg.summary) && (
                     <button
                       type="button"
@@ -3267,6 +3291,7 @@ ${charData.mes_example || ''}`;
     const msg = currentSession.messages[idx];
     const text = msg.text;
     if (!text || !text.trim()) return false;
+    const bubbleId = msg.id || safeRandomUUID();
 
     setSummarizingIdx(idx);
 
@@ -3288,6 +3313,7 @@ ${charData.mes_example || ''}`;
       },
       body: JSON.stringify({
         text,
+        sourceBubbleId: bubbleId,
         context,
         lorebook: currentSession.lorebook || "",
         messages: allPreceding.map(m => ({ role: m.role, text: m.text })),
@@ -3331,7 +3357,6 @@ ${charData.mes_example || ''}`;
     let updatedFullLorebook = "";
 
     const targetMsg = currentSession.messages[idx];
-    const bubbleId = targetMsg?.id || safeRandomUUID();
 
     setSessions(prev => {
       const nextSessions = prev.map(s => {
