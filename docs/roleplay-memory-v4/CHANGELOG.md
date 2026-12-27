@@ -1,3 +1,11 @@
+# v4.6 — NPC Identity & Relationship Continuity
+
+- Vendored canonical NPC profile registry and integrated it with the existing social relationship graph.
+- Added session-scoped API routes to list/register NPC profiles and explicit relationship edges.
+- Accepted profiles are injected only for explicitly supplied speaker perspectives; unreviewed profiles remain excluded.
+- Upgraded snapshot validation/status to schema v4 while preserving v1-v3 restore migration.
+- Kept the lorebook immutable and campaign-specific canon out of the universal engine.
+
 # Changelog
 
 ## v3.1 — Narrative Continuity Engine
