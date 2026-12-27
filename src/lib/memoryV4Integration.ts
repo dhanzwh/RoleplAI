@@ -574,6 +574,18 @@ export class MemoryV4HostManager {
    * Re-ingesting the same ID replaces its derived segments, making retries and
    * edits idempotent without rewriting the original source text.
    */
+  /** Ingests a batch of source turns and persists one session snapshot. */
+  public ingestSourceMessages(
+    sessionId: string,
+    inputs: MemoryIngestInput[]
+  ): { sourcesCount: number; recordsCount: number; revision: number } {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    let recordsCount = 0;
+    for (const input of inputs) recordsCount += state.engine.ingest(input).records.length;
+    if (inputs.length > 0) this.persistSnapshot(safeId, state.engine);
+    return { sourcesCount: inputs.length, recordsCount, revision: state.engine.currentRevision };
+  }
   public ingestSourceMessage(
     sessionId: string,
     input: MemoryIngestInput
