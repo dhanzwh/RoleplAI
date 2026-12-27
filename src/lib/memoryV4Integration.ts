@@ -735,6 +735,14 @@ export class MemoryV4HostManager {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.knowledge.registerCharacter(input); this.persistSnapshot(safeId,state.engine); return result;
   }
+  public recordKnowledgeWitness(sessionId:string,input:{eventId:string;characterId:string;factIds?:string[]}) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.recordKnowledgeWitness(input.eventId,input.characterId,input.factIds ?? []); this.persistSnapshot(safeId,state.engine); return result;
+  }
+  public recordKnowledgeTelling(sessionId:string,input:{fromCharacterId:string;toCharacterId:string;eventId:string;factIds?:string[];evidence?:string;viaEventId?:string}) {
+    const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
+    const result=state.engine.recordKnowledgeTelling(input.fromCharacterId,input.toCharacterId,input.eventId,input.factIds ?? [],input.evidence,input.viaEventId); this.persistSnapshot(safeId,state.engine); return result;
+  }
   public recordKnowledgeReport(sessionId:string,input:{id:string;reporterId:string;recipientId:string;knowledgeId:string;evidence:string;time?:string|number;place?:string;confidence?:number}):KnowledgeEvent {
     const {safeId}=this.getSessionPaths(sessionId); const state=this.getOrLoadSession(sessionId);
     const result=state.engine.recordKnowledgeReport(input); this.persistSnapshot(safeId,state.engine); return result;
