@@ -58,7 +58,7 @@ internal object TavernCardImporter {
         val split = bytes.indexOf(0)
         if (split < 0 || String(bytes, 0, split, Charsets.ISO_8859_1) != "chara") return null
         if (split + 2 > bytes.size || bytes[split + 1].toInt() != 0) return null
-        return InflaterInputStream(bytes.inputStream(split + 2)).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        return InflaterInputStream(bytes.inputStream(split + 2, bytes.size - split - 2)).bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
 
     private fun parseInternationalTextChunk(bytes: ByteArray): String? {

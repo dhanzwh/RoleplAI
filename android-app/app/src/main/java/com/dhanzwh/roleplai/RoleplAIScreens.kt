@@ -445,6 +445,7 @@ private fun EmptyPanel(title: String, description: String, action: (@Composable 
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsScreen(settings: AppSettings, onSave: (AppSettings) -> Unit) {
     var provider by remember(settings) { mutableStateOf(settings.apiProvider) }
