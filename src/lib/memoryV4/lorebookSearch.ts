@@ -182,11 +182,24 @@ export interface Config {
   weights: Weights;
 }
 
+export interface LexicalExpansionTrace {
+  /** Exact folded token seen in the current query/context term set. */
+  surface: string;
+  /** Indexed alternatives that were actually eligible for lexical expansion. */
+  variants: {
+    term: string;
+    source: 'surface' | 'stem' | 'slang' | 'synonym' | 'synonym-stem' | 'fuzzy';
+    weight: number;
+  }[];
+}
+
 export interface SearchInfo {
   scene: Stamp | null;
   nowT: number | null;
   timeRefs: { t: number; sigma: number; kind: string }[];
   places: { venue: string; weight: number; mentioned: boolean }[];
+  /** Auditable query-side lexical expansion; contains query/context terms only. */
+  lexicalExpansions: LexicalExpansionTrace[];
   sceneBoundary: number;
   candidates: number;
   ms: number;
@@ -291,8 +304,8 @@ export const DEFAULT_CONFIG: Config = {
   entityBoost: 1.0,
 
   fuzzy: true,
-  fuzzyMinSim: 0.6,
-  fuzzyWeight: 0.7,
+  fuzzyMinSim: 0.75,
+  fuzzyWeight: 0.45,
   fuzzyMaxPerTerm: 3,
 
   prfDocs: 5,
@@ -325,6 +338,33 @@ function trigrams(term: string): string[] {
   return Array.from(set);
 }
 
+/** Bounded optimal-string-alignment distance, including adjacent transpositions. */
+function editDistanceWithin(a: string, b: string, limit: number): number {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const dp: number[][] = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
+  for (let i = 0; i < rows; i++) dp[i][0] = i;
+  for (let j = 0; j < cols; j++) dp[0][j] = j;
+
+  // Inputs are capped at 30 characters, so the full matrix is inexpensive.
+  // Avoid row-based early exits because a transposition can skip one row.
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let value = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost,
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        value = Math.min(value, dp[i - 2][j - 2] + 1);
+      }
+      dp[i][j] = value;
+    }
+  }
+  return dp[a.length][b.length] <= limit ? dp[a.length][b.length] : limit + 1;
+}
 function jaccardSorted(a: Int32Array, b: Int32Array): number {
   let i = 0;
   let j = 0;
@@ -1061,20 +1101,29 @@ export class LorebookSearch {
     const grams = trigrams(term);
     const shared = new Map<number, number>();
     for (const g of grams) {
-      const lst = this.tri.get(g);
-      if (!lst || lst.length > MAX_TRIGRAM_LIST) continue;
-      for (const id of lst) shared.set(id, (shared.get(id) ?? 0) + 1);
+      const list = this.tri.get(g);
+      if (!list || list.length > MAX_TRIGRAM_LIST) continue;
+      for (const id of list) shared.set(id, (shared.get(id) ?? 0) + 1);
     }
+
+    // Trigrams cheaply nominate candidates; bounded edit distance makes the
+    // final decision. This is more reliable for short names than dividing
+    // shared trigram counts by raw character lengths.
+    const maxEdits = term.length <= 8 ? 1 : 2;
     const out: { term: string; sim: number; df: number }[] = [];
-    for (const [id, n] of shared) {
+    for (const id of shared.keys()) {
       const other = this.termStr[id];
-      if (other === term) continue;
+      if (other === term || other.length < 4 || other.length > 30) continue;
       const df = this.postDocs[id].length;
       if (!df) continue;
-      const sim = (2 * n) / (term.length + other.length);
+      const distance = editDistanceWithin(term, other, maxEdits);
+      if (distance > maxEdits) continue;
+      const sim = 1 - distance / Math.max(term.length, other.length);
       if (sim >= this.cfg.fuzzyMinSim) out.push({ term: other, sim, df });
     }
-    out.sort((a, b) => b.sim - a.sim || b.df - a.df);
+    // At equal edit similarity, prefer the less common term to avoid expanding
+    // a typo toward a generic high-frequency word.
+    out.sort((a, b) => b.sim - a.sim || a.df - b.df || a.term.localeCompare(b.term));
     return out.slice(0, this.cfg.fuzzyMaxPerTerm);
   }
 
@@ -1184,35 +1233,52 @@ export class LorebookSearch {
 
     // 4. Build id-weight map: exact + stems/slang + synonyms + fuzzy.
     const q = new Map<number, number>();
-    const put = (term: string, wt: number) => {
+    const put = (term: string, wt: number): boolean => {
       const id = this.termId.get(term);
-      if (id === undefined) return;
+      if (id === undefined) return false;
       const df = this.postDocs[id].length;
-      if (!df || (stopOn && df > N * cfg.autoStopRatio)) return;
+      if (!df || (stopOn && df > N * cfg.autoStopRatio)) return false;
       q.set(id, Math.max(q.get(id) ?? 0, wt));
+      return true;
     };
     const termToGroup = new Map<string, number>();
+    const lexicalExpansions: LexicalExpansionTrace[] = [];
     let nGroups = 0;
     const fo = { stemming: cfg.stemming, slang: cfg.slang };
     for (const e of entries) {
-      put(e.term, e.w);
+      const trace: LexicalExpansionTrace['variants'] = [];
+      if (put(e.term, e.w)) trace.push({ term: e.term, source: 'surface', weight: e.w });
       const isName = ctxEnt.has(e.term);
       let forms: string[] = [e.term];
       if (!isName && (cfg.stemming || cfg.slang)) {
         const qf = queryForms(e.term, fo);
-        for (const v of qf.stems) put(v, e.w * cfg.stemWeight);
-        for (const v of qf.slang) put(v, e.w * cfg.stemWeight);
+        for (const v of qf.stems) {
+          const weight = e.w * cfg.stemWeight;
+          if (put(v, weight)) trace.push({ term: v, source: 'stem', weight });
+        }
+        for (const v of qf.slang) {
+          const weight = e.w * cfg.stemWeight;
+          if (put(v, weight)) trace.push({ term: v, source: 'slang', weight });
+        }
         forms = [e.term, ...qf.stems, ...qf.slang];
       }
       if (!isName && cfg.synonyms) {
         for (const syn of this.synonymsOf(forms)) {
-          put(syn, e.w * cfg.synonymWeight);
-          for (const v of queryForms(syn, fo).stems) put(v, e.w * cfg.synonymWeight * cfg.stemWeight);
+          const weight = e.w * cfg.synonymWeight;
+          if (put(syn, weight)) trace.push({ term: syn, source: 'synonym', weight });
+          for (const v of queryForms(syn, fo).stems) {
+            const stemWeight = weight * cfg.stemWeight;
+            if (put(v, stemWeight)) trace.push({ term: v, source: 'synonym-stem', weight: stemWeight });
+          }
         }
       }
       if (cfg.fuzzy && e.term.length >= 4 && !UNSPACED_RE.test(e.term)) {
-        for (const f of this.fuzzy(e.term)) put(f.term, e.w * f.sim * cfg.fuzzyWeight);
+        for (const f of this.fuzzy(e.term)) {
+          const weight = e.w * f.sim * cfg.fuzzyWeight;
+          if (put(f.term, weight)) trace.push({ term: f.term, source: 'fuzzy', weight });
+        }
       }
+      if (trace.length) lexicalExpansions.push({ surface: e.term, variants: trace });
       if (latest.has(e.term)) {
         for (const f of forms) if (!termToGroup.has(f)) termToGroup.set(f, nGroups);
         nGroups++;
@@ -1475,6 +1541,7 @@ export class LorebookSearch {
       nowT,
       timeRefs: refs,
       places: tgList.map((x) => ({ venue: x.pk.venue, weight: x.w, mentioned: x.mentioned })),
+      lexicalExpansions: lexicalExpansions.slice(0, 32),
       sceneBoundary: boundary,
       candidates: cands.size,
       ms: Date.now() - t0,
