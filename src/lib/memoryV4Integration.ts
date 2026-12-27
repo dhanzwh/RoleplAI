@@ -31,7 +31,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import type { Chunk } from "./memoryV4/lorebookSearch";
-import type { MemoryIngestInput } from "./memoryV4/memoryIntelligence";
+import type { MemoryIngestInput, MemoryReviewStatus } from "./memoryV4/memoryIntelligence";
 import type { StoryTimeAnchorInput } from "./memoryV4/relativeStoryTime";
 import {
   RoleplayMemoryEngine,
@@ -604,6 +604,13 @@ export class MemoryV4HostManager {
     return { removedCount, revision: state.engine.currentRevision };
   }
 
+  /** Explicitly changes one source-backed memory candidate review state. */
+  public reviewMemoryRecord(sessionId: string, recordId: string, reviewStatus: MemoryReviewStatus): void {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    state.engine.setReviewStatus(recordId, reviewStatus);
+    this.persistSnapshot(safeId, state.engine);
+  }
   /**
    * Builds bounded v4.0 roleplay context (memories, episodes, optional causal
    * recall, country locks, and character voice directives) for one chat turn.
