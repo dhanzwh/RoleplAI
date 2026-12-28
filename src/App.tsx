@@ -1770,11 +1770,15 @@ export default function App() {
     };
   }, [sessions, settings, isLoaded, isAutoSyncEnabled, syncId, googleToken, activeSessionId]);
 
-  // Autosave
+  // Debounced autosave: streamed tokens update React state frequently. Persisting the
+  // entire (potentially very large) session array on every chunk causes avoidable CPU,
+  // serialization, and IndexedDB write pressure on mobile browsers.
   useEffect(() => {
-    if (isLoaded && sessions.length > 0) {
-      safeLocalforage.setItem("chat_sessions", sessions);
-    }
+    if (!isLoaded || sessions.length === 0) return;
+    const timer = setTimeout(() => {
+      void safeLocalforage.setItem("chat_sessions", sessions);
+    }, 900);
+    return () => clearTimeout(timer);
   }, [sessions, isLoaded]);
 
   useEffect(() => {
@@ -2496,7 +2500,7 @@ ${charData.mes_example || ''}`;
           break;
         }
         let shouldUpdate = false;
-        if (Date.now() - lastUpdateTime > 35) {
+        if (Date.now() - lastUpdateTime > 80) {
           shouldUpdate = true;
           lastUpdateTime = Date.now();
         }
