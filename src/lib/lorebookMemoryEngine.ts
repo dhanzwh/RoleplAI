@@ -265,7 +265,12 @@ export function l2NormalizeVector(vec: number[]): number[] {
   for (let i = 0; i < vec.length; i++) sum += vec[i] * vec[i];
   const norm = Math.sqrt(sum);
   if (norm > 0) {
-    return vec.map(v => v / norm);
+    // Avoid a per-element callback while preserving the non-mutating contract.
+    const normalized = new Array<number>(vec.length);
+    for (let i = 0; i < vec.length; i++) {
+      normalized[i] = vec[i] / norm;
+    }
+    return normalized;
   }
   return vec;
 }
