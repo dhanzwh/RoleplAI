@@ -861,6 +861,7 @@ export default function App() {
 
   const triggerAIResponseRef = useRef<(messagesToUse: ChatMessage[], isRegenerating?: boolean) => Promise<void>>(() => Promise.resolve());
   const generationRunIdRef = useRef<number>(0);
+  const generationAbortControllerRef = useRef<AbortController | null>(null);
 
   const getEffectiveSettings = useCallback((): GeminiSettings => {
     const current = { ...(settingsRef.current || settings) };
@@ -2151,6 +2152,8 @@ export default function App() {
     if (id !== activeSessionIdRef.current) {
       // Invalidate the current stream immediately. Its async iterator exits on the next chunk.
       generationRunIdRef.current += 1;
+      generationAbortControllerRef.current?.abort();
+      generationAbortControllerRef.current = null;
       setIsTyping(false);
       cancelAutoRegenerate(false);
     }
@@ -2172,6 +2175,8 @@ export default function App() {
 
   const createNewSession = () => {
     generationRunIdRef.current += 1;
+    generationAbortControllerRef.current?.abort();
+    generationAbortControllerRef.current = null;
     setIsTyping(false);
     cancelAutoRegenerate(false);
     const newSession: ChatSession = {
@@ -2425,6 +2430,9 @@ ${charData.mes_example || ''}`;
   };
 
   const triggerAIResponse = async (messagesToUse: ChatMessage[], isRegenerating = false) => {
+    generationAbortControllerRef.current?.abort();
+    const abortController = new AbortController();
+    generationAbortControllerRef.current = abortController;
     const runId = ++generationRunIdRef.current;
     setIsTyping(true);
     try {
@@ -2481,7 +2489,7 @@ ${charData.mes_example || ''}`;
         ...getEffectiveSettings(),
         sceneContextLabel: activeSession?.sceneBgLabel || "",
       };
-      const stream = generateChatResponseStream(messagesToSend, currentSettings, activeSession?.lorebook, activeSession?.id);
+      const stream = generateChatResponseStream(messagesToSend, currentSettings, activeSession?.lorebook, activeSession?.id, abortController.signal);
       let fullResponse = "";
       let thinkingThought = "";
       let modelUsed = currentSettings.model;
@@ -2991,6 +2999,9 @@ ${charData.mes_example || ''}`;
     } finally {
       if (generationRunIdRef.current === runId) {
         setIsTyping(false);
+        if (generationAbortControllerRef.current === abortController) {
+          generationAbortControllerRef.current = null;
+        }
       }
     }
   };
