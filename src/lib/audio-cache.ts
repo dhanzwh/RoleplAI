@@ -39,6 +39,16 @@ function removeAudioKeyFromIndex(index: AudioPrefixIndex, key: string): void {
   }
 }
 
+function getRememberedAudio(key: string): string | undefined {
+  const value = memoryAudioCache.get(key);
+  if (value !== undefined) {
+    // Refresh recency so frequently played clips are not evicted as if idle.
+    memoryAudioCache.delete(key);
+    memoryAudioCache.set(key, value);
+  }
+  return value;
+}
+
 function rememberAudio(key: string, value: string): void {
   const previous = memoryAudioCache.get(key);
   if (previous) memoryAudioCacheChars -= previous.length;
@@ -109,15 +119,16 @@ export async function getCachedAudio(messageIdOrKey: string): Promise<string | n
   if (!messageIdOrKey) return null;
   
   // 1. Exact match in memory cache
-  if (memoryAudioCache.has(messageIdOrKey)) {
-    return memoryAudioCache.get(messageIdOrKey) || null;
+  const exactMemoryAudio = getRememberedAudio(messageIdOrKey);
+  if (exactMemoryAudio !== undefined) {
+    return exactMemoryAudio || null;
   }
   
   // 2. Prefix match in memory cache using the derived index.
   const memoryMatches = memoryAudioPrefixIndex.get(messageIdOrKey);
   if (memoryMatches) {
     for (const key of memoryMatches) {
-      const value = memoryAudioCache.get(key);
+      const value = getRememberedAudio(key);
       if (value) return value;
     }
   }
