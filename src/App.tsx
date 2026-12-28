@@ -1813,10 +1813,19 @@ export default function App() {
   const activeSession = sessions.find(s => s.id === activeSessionId);
 
   // Compute active context message window (how many latest messages fit into context along with lorebook)
+  // Context sizing is expensive for long histories. During token streaming the
+  // message text changes many times, but the context window only needs a fresh
+  // calculation once the response settles (or the message count/settings change).
   const contextMessageCount = useMemo(() => {
     if (!activeSession || !activeSession.messages || activeSession.messages.length === 0) return 0;
     return computeContextMessageCount(activeSession.messages, settings, activeSession.lorebook);
-  }, [activeSession?.messages, settings.maxContextTokens, settings.systemPrompt, activeSession?.lorebook]);
+  }, [
+    isTyping ? activeSession?.messages.length : activeSession?.messages,
+    isTyping,
+    settings.maxContextTokens,
+    settings.systemPrompt,
+    activeSession?.lorebook
+  ]);
 
   // Track unsummarized chat bubbles since last summarized chat bubble vs active latest context window
   const summaryContextTracker = useMemo(() => {
@@ -1874,7 +1883,9 @@ export default function App() {
       percent,
       status,
     };
-  }, [activeSession?.messages, contextMessageCount]);
+  // Avoid rescanning the entire transcript on every streamed token. The full
+  // message array is observed again when typing ends and after normal edits.
+  }, [isTyping ? activeSession?.messages.length : activeSession?.messages, isTyping, contextMessageCount]);
 
   // Dynamic windowed rendering state: starts with the active context window, progressively unhides on upward scroll
   const [visibleMessageCount, setVisibleMessageCount] = useState<number>(0);
