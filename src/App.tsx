@@ -401,13 +401,17 @@ const MessageItem = memo(({
       setHasCache(false);
       return () => { isMounted = false; };
     }
+    // Avoid storage work while TTS is being generated. Recheck once it settles
+    // so the newly-created download action becomes available without a DB read
+    // on every playback-state transition.
+    if (isLoadingTTS) return () => { isMounted = false; };
     void hasCachedAudio(msg.id).then(cached => {
       if (isMounted) setHasCache(cached);
     });
     return () => {
       isMounted = false;
     };
-  }, [msg.id]);
+  }, [msg.id, isLoadingTTS]);
 
   return (
     <div className={cn("flex gap-3 md:gap-4 max-w-4xl mx-auto", msg.role === "user" ? "flex-row-reverse" : "flex-row")}>
