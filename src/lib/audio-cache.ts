@@ -7,8 +7,12 @@ const audioCacheStore = localforage.createInstance({
   storeName: "audio_cache"
 });
 
-// Memory cache as a fast dual-layer cache.
+// Bounded in-memory LRU-like cache. IndexedDB remains the durable store;
+// retaining every base64 TTS payload in JS memory can exhaust mobile browser RAM.
 const memoryAudioCache = new Map<string, string>();
+const MAX_MEMORY_AUDIO_CHARS = 12_000_000;
+const MAX_MEMORY_AUDIO_ENTRIES = 24;
+let memoryAudioCacheChars = 0;
 // Prefix indexes avoid rescanning every cached audio entry for message variants.
 type AudioPrefixIndex = Map<string, Set<string>>;
 const memoryAudioPrefixIndex: AudioPrefixIndex = new Map();
@@ -35,8 +39,31 @@ function removeAudioKeyFromIndex(index: AudioPrefixIndex, key: string): void {
 }
 
 function rememberAudio(key: string, value: string): void {
+  const previous = memoryAudioCache.get(key);
+  if (previous) memoryAudioCacheChars -= previous.length;
+  memoryAudioCache.delete(key);
+
+  // Do not retain an individual recording that is larger than the whole memory budget.
+  if (value.length > MAX_MEMORY_AUDIO_CHARS) {
+    removeAudioKeyFromIndex(memoryAudioPrefixIndex, key);
+    return;
+  }
+
   memoryAudioCache.set(key, value);
+  memoryAudioCacheChars += value.length;
   addAudioKeyToIndex(memoryAudioPrefixIndex, key);
+
+  while (
+    memoryAudioCacheChars > MAX_MEMORY_AUDIO_CHARS ||
+    memoryAudioCache.size > MAX_MEMORY_AUDIO_ENTRIES
+  ) {
+    const oldestKey = memoryAudioCache.keys().next().value;
+    if (!oldestKey) break;
+    const oldestValue = memoryAudioCache.get(oldestKey);
+    if (oldestValue) memoryAudioCacheChars -= oldestValue.length;
+    memoryAudioCache.delete(oldestKey);
+    removeAudioKeyFromIndex(memoryAudioPrefixIndex, oldestKey);
+  }
 }
 
 async function getPersistedAudioPrefixIndex(): Promise<AudioPrefixIndex> {
@@ -152,6 +179,7 @@ export async function clearCachedAudio(messageId: string): Promise<void> {
  */
 export async function clearAllAudioCache(): Promise<void> {
   memoryAudioCache.clear();
+  memoryAudioCacheChars = 0;
   memoryAudioPrefixIndex.clear();
   persistedAudioPrefixIndex = new Map();
   persistedAudioPrefixIndexPromise = null;
