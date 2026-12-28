@@ -2710,6 +2710,10 @@ ${charData.mes_example || ''}`;
         return;
       }
 
+      if (generationRunIdRef.current !== runId || abortController.signal.aborted) {
+        return;
+      }
+
       const textStart = firstTextChunkTime || startTime;
       const durationMs = Date.now() - textStart;
       const timeTakenSec = parseFloat(Math.max(0.01, durationMs / 1000).toFixed(2));
@@ -2924,6 +2928,9 @@ ${charData.mes_example || ''}`;
         }
       }
     } catch (error: any) {
+      if (abortController.signal.aborted || generationRunIdRef.current !== runId) {
+        return;
+      }
       console.error(error);
       let errorMessage = error.message || String(error);
       const lowerErr = errorMessage.toLowerCase();
