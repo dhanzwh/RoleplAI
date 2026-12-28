@@ -3033,6 +3033,17 @@ ${charData.mes_example || ''}`;
     }
   }, []);
 
+  const previousActiveSessionIdRef = useRef(activeSessionId);
+  useEffect(() => {
+    if (previousActiveSessionIdRef.current === activeSessionId) return;
+    previousActiveSessionIdRef.current = activeSessionId;
+    generationRunIdRef.current += 1;
+    generationAbortControllerRef.current?.abort();
+    generationAbortControllerRef.current = null;
+    setIsTyping(false);
+    cancelAutoRegenerate(false);
+  }, [activeSessionId, cancelAutoRegenerate]);
+
   const scheduleAutoRetry = useCallback((errorReason: string) => {
     if (!autoRegenerateOnErrorRef.current) return;
 
