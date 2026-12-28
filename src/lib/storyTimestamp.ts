@@ -49,6 +49,22 @@ const MONTH_NAME_MAP: Record<string, number> = {
 
 const MONTH_NAMES_REGEX = "januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|may|jun|jul|aug|agt|sep|sept|okt|oct|nov|des|dec";
 
+// Compile named-month patterns once for repeated timestamp extraction.
+const STORY_DATE_DMY_REGEX = new RegExp(
+    `(?:(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Minggu|Senin|Selasa|Rabu|Kamis|Jum'?at|Sabtu)[,\\s]+)?` +
+    `\\b(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+of)?\\s+(${MONTH_NAMES_REGEX})[,\\s]+(\\d{2,4})` +
+    `(?:[\\s,;\\|\\-]+(?:at|pukul|jam)?\\s*(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(am|pm|wib|wita|wit)?)?`,
+    "i"
+  );
+  
+const STORY_DATE_MDY_REGEX = new RegExp(
+    `(?:(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Minggu|Senin|Selasa|Rabu|Kamis|Jum'?at|Sabtu)[,\\s]+)?` +
+    `\\b(${MONTH_NAMES_REGEX})\\s+(\\d{1,2})(?:st|nd|rd|th)?[,\\s]+(\\d{2,4})` +
+    `(?:[\\s,;\\|\\-]+(?:at|pukul|jam)?\\s*(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(am|pm|wib|wita|wit)?)?`,
+    "i"
+  );
+  
+
 function pad2(n: number | string): string {
   return String(n).padStart(2, "0");
 }
@@ -87,13 +103,7 @@ export function extractStoryTimestampFromText(text: string): StoryTimestampResul
   const sample = text.slice(0, 1500);
 
   // Pattern A: Day Month Year (e.g. "Sunday 12 August 2023 08:30 AM", "12th August 2023, 08:30:00", "12 Agustus 2023")
-  const regexDMY = new RegExp(
-    `(?:(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Minggu|Senin|Selasa|Rabu|Kamis|Jum'?at|Sabtu)[,\\s]+)?` +
-    `\\b(\\d{1,2})(?:st|nd|rd|th)?(?:\\s+of)?\\s+(${MONTH_NAMES_REGEX})[,\\s]+(\\d{2,4})` +
-    `(?:[\\s,;\\|\\-]+(?:at|pukul|jam)?\\s*(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(am|pm|wib|wita|wit)?)?`,
-    "i"
-  );
-  const matchDMY = sample.match(regexDMY);
+  const matchDMY = sample.match(STORY_DATE_DMY_REGEX);
   if (matchDMY) {
     const day = parseInt(matchDMY[1], 10);
     const monthStr = matchDMY[2].toLowerCase();
@@ -140,13 +150,7 @@ export function extractStoryTimestampFromText(text: string): StoryTimestampResul
   }
 
   // Pattern B: Month Day Year (e.g. "Sunday, August 12, 2023 08:30 AM", "August 12th, 2023 at 8:30 PM")
-  const regexMDY = new RegExp(
-    `(?:(?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Minggu|Senin|Selasa|Rabu|Kamis|Jum'?at|Sabtu)[,\\s]+)?` +
-    `\\b(${MONTH_NAMES_REGEX})\\s+(\\d{1,2})(?:st|nd|rd|th)?[,\\s]+(\\d{2,4})` +
-    `(?:[\\s,;\\|\\-]+(?:at|pukul|jam)?\\s*(\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(am|pm|wib|wita|wit)?)?`,
-    "i"
-  );
-  const matchMDY = sample.match(regexMDY);
+  const matchMDY = sample.match(STORY_DATE_MDY_REGEX);
   if (matchMDY) {
     const monthStr = matchMDY[1].toLowerCase();
     const month = MONTH_NAME_MAP[monthStr];
