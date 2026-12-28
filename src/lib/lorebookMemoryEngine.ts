@@ -101,7 +101,11 @@ export async function initPersistentVectorStore(): Promise<number> {
 
     let loadedCount = 0;
     if (storedVectors && typeof storedVectors === "object") {
-      for (const [k, v] of Object.entries(storedVectors).slice(-MAX_GLOBAL_VECTOR_CACHE_ENTRIES)) {
+      const vectorKeys = Object.keys(storedVectors);
+      const vectorStart = Math.max(0, vectorKeys.length - MAX_GLOBAL_VECTOR_CACHE_ENTRIES);
+      for (let i = vectorStart; i < vectorKeys.length; i++) {
+        const k = vectorKeys[i];
+        const v = storedVectors[k];
         if (v && Array.isArray(v.vector) && v.vector.length > 0) {
           setCachedVector(k, v);
           loadedCount++;
@@ -111,7 +115,11 @@ export async function initPersistentVectorStore(): Promise<number> {
     }
 
     if (storedQueries && typeof storedQueries === "object") {
-      for (const [k, v] of Object.entries(storedQueries).slice(-MAX_QUERY_VECTOR_CACHE_ENTRIES)) {
+      const queryKeys = Object.keys(storedQueries);
+      const queryStart = Math.max(0, queryKeys.length - MAX_QUERY_VECTOR_CACHE_ENTRIES);
+      for (let i = queryStart; i < queryKeys.length; i++) {
+        const k = queryKeys[i];
+        const v = storedQueries[k];
         if (Array.isArray(v) && v.length > 0) {
           setCachedQueryVector(k, v);
         }
