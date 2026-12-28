@@ -1809,13 +1809,14 @@ export default function App() {
     }
   }, [activeSessionId, isCharEditOpen]);
 
+  // Resolve the active session once and reuse it for message-derived values.
+  const activeSession = sessions.find(s => s.id === activeSessionId);
+
   // Scroll to bottom only when new message is added, not during streaming
-  const activeSessionMessagesLength = sessions.find(s => s.id === activeSessionId)?.messages.length;
+  const activeSessionMessagesLength = activeSession?.messages.length;
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeSessionMessagesLength]);
-
-  const activeSession = sessions.find(s => s.id === activeSessionId);
 
   // Compute active context message window (how many latest messages fit into context along with lorebook)
   // Context sizing is expensive for long histories. During token streaming the
