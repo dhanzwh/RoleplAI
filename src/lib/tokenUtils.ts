@@ -12,8 +12,23 @@ const TOKEN_SEGMENT_REGEX = /[\p{L}\p{N}]+|[^\s\p{L}\p{N}]+|\s+/gu;
 const TOKEN_WHITESPACE_REGEX = /^\s+$/;
 const TOKEN_WORD_START_REGEX = /^[\p{L}\p{N}]/u;
 
+const TOKEN_COUNT_CACHE_MAX_ENTRIES = 256;
+const TOKEN_COUNT_CACHE_MAX_CHARS = 256_000;
+const TOKEN_COUNT_CACHE_MAX_ENTRY_CHARS = 8_192;
+const tokenCountCache = new Map<string, number>();
+let tokenCountCacheChars = 0;
+
 export function estimateTokenCount(text: string): number {
   if (!text) return 0;
+
+  const cached = tokenCountCache.get(text);
+  if (cached !== undefined) {
+    // Refresh insertion order so frequently reused messages stay resident.
+    tokenCountCache.delete(text);
+    tokenCountCache.set(text, cached);
+    return cached;
+  }
+
   let count = 0;
   let match: RegExpExecArray | null;
   TOKEN_SEGMENT_REGEX.lastIndex = 0;
@@ -28,7 +43,24 @@ export function estimateTokenCount(text: string): number {
       count += Math.max(1, Math.ceil(token.length / 2));
     }
   }
-  return Math.max(1, count);
+
+  const result = Math.max(1, count);
+  // Keep only modest strings: caching huge lorebooks would retain too much RAM.
+  if (text.length <= TOKEN_COUNT_CACHE_MAX_ENTRY_CHARS && text.length <= TOKEN_COUNT_CACHE_MAX_CHARS) {
+    while (
+      tokenCountCache.size >= TOKEN_COUNT_CACHE_MAX_ENTRIES ||
+      tokenCountCacheChars + text.length > TOKEN_COUNT_CACHE_MAX_CHARS
+    ) {
+      const oldest = tokenCountCache.keys().next().value;
+      if (oldest === undefined) break;
+      tokenCountCacheChars -= oldest.length;
+      tokenCountCache.delete(oldest);
+    }
+    tokenCountCache.set(text, result);
+    tokenCountCacheChars += text.length;
+  }
+
+  return result;
 }
 
 /**
