@@ -160,7 +160,8 @@ export async function* generateChatResponseStream(
   messages: ChatMessage[],
   settings: GeminiSettings,
   lorebook?: string,
-  sessionId?: string
+  sessionId?: string,
+  signal?: AbortSignal
 ) {
   // Ultra-lightweight message pruning: strip heavy variant trees, audio references, and thought metadata
   const cleanMessages = (messages || []).map(m => ({
@@ -209,6 +210,7 @@ export async function* generateChatResponseStream(
       "Content-Type": "application/json",
     },
     body: JSON.stringify(requestPayload),
+    signal,
   });
 
   // Seamless fallback: if server memory cache expired (e.g. server restarted), automatically re-sync with full lorebook
@@ -221,6 +223,7 @@ export async function* generateChatResponseStream(
         "Content-Type": "application/json",
       },
       body: JSON.stringify(requestPayload),
+      signal,
     });
   }
 
@@ -250,11 +253,15 @@ export async function* generateChatResponseStream(
   }
 
   const decoder = new TextDecoder("utf-8");
+  let streamFinished = false;
   try {
     let buffer = "";
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        streamFinished = true;
+        break;
+      }
       const chunk = decoder.decode(value, { stream: true });
       if (chunk) {
         buffer += chunk;
@@ -298,6 +305,11 @@ export async function* generateChatResponseStream(
       }
     }
   } finally {
+    // When a user switches sessions, stop consuming the old response instead of
+    // leaving its network stream alive in the background.
+    if (!streamFinished || signal?.aborted) {
+      try { await reader.cancel(); } catch (_) {}
+    }
     reader.releaseLock();
   }
 }
