@@ -3843,6 +3843,8 @@ ${charData.mes_example || ''}`;
     setSettings(prev => ({ ...prev, model: "gemini-2.5-flash" }));
     setToast({ message: "Model dialihkan ke Gemini 2.5 Flash yang lebih responsif & stabil!", type: "success" });
   };
+  const stableHandleSwitchModelToFlash = useEventCallback(handleSwitchModelToFlash);
+  const stableOpenSettings = useEventCallback(() => setIsSettingsOpen(true));
   const stableHandleDeleteMessage = useEventCallback(handleDeleteMessage);
   const stableHandlePlayAudio = useEventCallback(handlePlayAudio);
   const stableHandleSummarize = useEventCallback(handleSummarize);
@@ -4380,8 +4382,8 @@ ${charData.mes_example || ''}`;
               onEditSummary={stableHandleOpenEditSummary}
               onDeleteSummary={stableHandleDeleteSummary}
               onContinue={stableHandleContinueMessage}
-              onOpenSettings={() => setIsSettingsOpen(true)}
-              onSwitchModelToFlash={handleSwitchModelToFlash}
+              onOpenSettings={stableOpenSettings}
+              onSwitchModelToFlash={stableHandleSwitchModelToFlash}
               autoRegenerateOnError={autoRegenerateOnError}
               onToggleAutoRegenerate={toggleAutoRegenerate}
             />
