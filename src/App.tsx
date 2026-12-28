@@ -343,6 +343,7 @@ const MessageItem = memo(({
   msg,
   idx,
   isLast,
+  isStreaming,
   avatarUrl,
   isEditing,
   onEditStart,
@@ -367,6 +368,7 @@ const MessageItem = memo(({
   msg: ChatMessage;
   idx: number;
   isLast: boolean;
+  isStreaming: boolean;
   avatarUrl?: string;
   isEditing: boolean;
   onEditStart: (idx: number) => void;
@@ -507,9 +509,13 @@ const MessageItem = memo(({
                   </div>
                 )}
                 {msg.text && (
-                  <div className="markdown-body max-w-none break-words overflow-hidden">
-                    <ReactMarkdown>{msg.text}</ReactMarkdown>
-                  </div>
+                  isStreaming ? (
+                    <div className="whitespace-pre-wrap break-words overflow-hidden">{msg.text}</div>
+                  ) : (
+                    <div className="markdown-body max-w-none break-words overflow-hidden">
+                      <ReactMarkdown>{msg.text}</ReactMarkdown>
+                    </div>
+                  )
                 )}
                 {msg.role === "model" && msg.summary && isSummaryExpanded && (
                   <div className="mt-3 rounded-xl border border-emerald-800/40 bg-emerald-950/20 p-3.5 text-left animate-in fade-in duration-150">
@@ -4366,6 +4372,7 @@ ${charData.mes_example || ''}`;
               msg={msg}
               idx={realIdx}
               isLast={realIdx === (activeSession?.messages.length || 0) - 1}
+              isStreaming={isTyping && realIdx === (activeSession?.messages.length || 0) - 1}
               avatarUrl={activeSession?.avatarUrl}
               isEditing={editingMessageIdx === realIdx}
               onEditStart={stableOnEditStart}
