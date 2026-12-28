@@ -65,6 +65,15 @@ function setCachedVector(key: string, value: { vector: number[]; modelName: stri
   }
 }
 
+function getCachedQueryVector(key: string): number[] | undefined {
+  const value = queryVectorCache.get(key);
+  if (value) {
+    queryVectorCache.delete(key);
+    queryVectorCache.set(key, value);
+  }
+  return value;
+}
+
 function setCachedQueryVector(key: string, value: number[]): void {
   queryVectorCache.delete(key);
   queryVectorCache.set(key, value);
@@ -290,7 +299,7 @@ export async function computeEmbedding(
 
   // Step 1: Check in-memory global vector cache (0ms instant return, 0 network requests)
   const cacheKey = `${targetModel}:::${fastLorebookHash(cleanText)}`;
-  const cached = globalVectorCache.get(cacheKey);
+  const cached = getCachedVector(cacheKey);
   if (cached && cached.vector && cached.vector.length > 0) {
     return cached.vector;
   }
@@ -319,7 +328,7 @@ export async function computeEmbedding(
         const data = await res.json();
         if (data && (data.vector || data.vectors?.[0])) {
           const vec = l2NormalizeVector(data.vector || data.vectors[0]);
-          globalVectorCache.set(cacheKey, {
+          setCachedVector(cacheKey, {
             vector: vec,
             modelName: targetModel,
             textHash: fastLorebookHash(cleanText)
@@ -429,7 +438,7 @@ export async function computeBatchEmbeddings(
   for (let i = 0; i < texts.length; i++) {
     const cleanT = (texts[i] || "").replace(/\s+/g, " ").trim();
     const cacheKey = `${targetModel}:::${fastLorebookHash(cleanT)}`;
-    const cached = globalVectorCache.get(cacheKey);
+    const cached = getCachedVector(cacheKey);
     if (cached && cached.vector && cached.vector.length > 0) {
       results[i] = cached.vector;
     } else {
@@ -473,7 +482,7 @@ export async function computeBatchEmbeddings(
               const normVec = l2NormalizeVector(rawVec);
               results[missingIndices[m]] = normVec;
               const cacheKey = `${targetModel}:::${fastLorebookHash(missingTexts[m])}`;
-              globalVectorCache.set(cacheKey, {
+              setCachedVector(cacheKey, {
                 vector: normVec,
                 modelName: targetModel,
                 textHash: fastLorebookHash(missingTexts[m])
@@ -1906,7 +1915,7 @@ export class LorebookMemoryEngine {
       } else {
         // 2. Try global vector cache
         const cacheKey = `${currentModel}:::${ch}`;
-        const cached = globalVectorCache.get(cacheKey);
+        const cached = getCachedVector(cacheKey);
         if (cached && cached.vector && cached.vector.length > 0) {
           b.vector = cached.vector;
           b.vectorModel = cached.modelName || currentModel;
@@ -1988,7 +1997,7 @@ export class LorebookMemoryEngine {
         b.contentHash = chunkHash;
         
         const cacheKey = `${cleanModel}:::${chunkHash}`;
-        const cached = globalVectorCache.get(cacheKey);
+        const cached = getCachedVector(cacheKey);
         if (cached && cached.vector && cached.vector.length > 0) {
           b.vector = cached.vector;
           b.vectorModel = cleanModel;
@@ -1997,7 +2006,7 @@ export class LorebookMemoryEngine {
         }
 
         if (b.vector && b.vector.length > 0 && b.vectorModel === cleanModel) {
-          globalVectorCache.set(cacheKey, {
+          setCachedVector(cacheKey, {
             vector: b.vector,
             modelName: cleanModel,
             textHash: chunkHash
@@ -2043,7 +2052,7 @@ export class LorebookMemoryEngine {
                 b.vectorModel = cleanModel;
                 b.cloudVector = vec;
                 const cacheKey = `${cleanModel}:::${b.contentHash || fastLorebookHash(docs[j].trim())}`;
-                globalVectorCache.set(cacheKey, {
+                setCachedVector(cacheKey, {
                   vector: vec,
                   modelName: cleanModel,
                   textHash: b.contentHash || fastLorebookHash(docs[j].trim())
@@ -2077,7 +2086,7 @@ export class LorebookMemoryEngine {
                 b.vectorModel = cleanModel;
                 b.cloudVector = vec;
                 const cacheKey = `${cleanModel}:::${b.contentHash || fastLorebookHash(docs[j].trim())}`;
-                globalVectorCache.set(cacheKey, {
+                setCachedVector(cacheKey, {
                   vector: vec,
                   modelName: cleanModel,
                   textHash: b.contentHash || fastLorebookHash(docs[j].trim())
@@ -2155,7 +2164,7 @@ export class LorebookMemoryEngine {
             b.cloudVector = vec;
             b.contentHash = fastLorebookHash(docs[j].trim());
             const cacheKey = `${cleanModel}:::${b.contentHash}`;
-            globalVectorCache.set(cacheKey, {
+            setCachedVector(cacheKey, {
               vector: vec,
               modelName: cleanModel,
               textHash: b.contentHash
@@ -2186,7 +2195,7 @@ export class LorebookMemoryEngine {
             b.cloudVector = vec;
             b.contentHash = fastLorebookHash(docs[j].trim());
             const cacheKey = `${cleanModel}:::${b.contentHash}`;
-            globalVectorCache.set(cacheKey, {
+            setCachedVector(cacheKey, {
               vector: vec,
               modelName: cleanModel,
               textHash: b.contentHash
@@ -2354,7 +2363,7 @@ export class LorebookMemoryEngine {
       // Populate in-memory global vector cache immediately
       if (vec && vec.length > 0) {
         const cacheKey = `${raw.vectorModel || model}:::${contentHash}`;
-        globalVectorCache.set(cacheKey, {
+        setCachedVector(cacheKey, {
           vector: vec,
           modelName: raw.vectorModel || model,
           textHash: contentHash
@@ -2640,7 +2649,7 @@ export class LorebookMemoryEngine {
     
     // Check global vector cache to reuse vector if already computed
     const cacheKey = `${modelName}:::${chunkHash}`;
-    const cached = globalVectorCache.get(cacheKey);
+    const cached = getCachedVector(cacheKey);
 
     if (cached && cached.vector && cached.vector.length > 0) {
       vec = cached.vector;
@@ -2648,7 +2657,7 @@ export class LorebookMemoryEngine {
       try {
         vec = await computeEmbedding(docForEmbedding, modelName, endpointUrl, apiKey, isGemini ? "gemini" : "huggingface");
         if (vec && vec.length > 0) {
-          globalVectorCache.set(cacheKey, {
+          setCachedVector(cacheKey, {
             vector: vec,
             modelName,
             textHash: chunkHash
@@ -3431,7 +3440,7 @@ export class LorebookMemoryEngine {
     }
 
     const queryCacheKey = `${modelName}:::${fastLorebookHash(formattedQuery.trim())}`;
-    const cachedQueryVec = queryVectorCache.get(queryCacheKey);
+    const cachedQueryVec = getCachedQueryVector(queryCacheKey);
     if (cachedQueryVec && cachedQueryVec.length > 0) {
       queryVector = cachedQueryVec;
     } else {
@@ -3443,11 +3452,7 @@ export class LorebookMemoryEngine {
         ]);
 
         if (queryVector && queryVector.length > 0) {
-          if (queryVectorCache.size > 1000) {
-            const firstKey = queryVectorCache.keys().next().value;
-            if (firstKey) queryVectorCache.delete(firstKey);
-          }
-          queryVectorCache.set(queryCacheKey, queryVector);
+          setCachedQueryVector(queryCacheKey, queryVector);
           schedulePersistVectorCache();
         } else {
           vectorStatus = "fallback_bm25_only";
