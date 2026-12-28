@@ -2525,15 +2525,19 @@ ${charData.mes_example || ''}`;
       let firstTextChunkTime: number | null = null;
       let firstThoughtReceived = false;
       let lastUpdateTime = 0;
+      // Keep streamed UI updates responsive without forcing a React render for
+      // every tiny provider chunk. 100ms caps routine updates at about 10 FPS.
+      const streamUiUpdateIntervalMs = 100;
 
       for await (const chunk of stream) {
         if (generationRunIdRef.current !== runId) {
           break;
         }
+        const now = Date.now();
         let shouldUpdate = false;
-        if (Date.now() - lastUpdateTime > 80) {
+        if (now - lastUpdateTime >= streamUiUpdateIntervalMs) {
           shouldUpdate = true;
-          lastUpdateTime = Date.now();
+          lastUpdateTime = now;
         }
 
         if (chunk.type === "thought") {
