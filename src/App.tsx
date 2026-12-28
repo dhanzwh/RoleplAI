@@ -1897,11 +1897,12 @@ export default function App() {
   const [visibleMessageCount, setVisibleMessageCount] = useState<number>(0);
   const scrollRestoreRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
 
-  // Reset visible message count to the active context window when changing chat sessions
+  // Reset visible message count to the already-computed active context window
+  // when changing chat sessions. Reuse the memoized value instead of scanning
+  // the full transcript a second time during session switches.
   useEffect(() => {
     if (activeSession) {
-      const initialCtxCount = computeContextMessageCount(activeSession.messages, settings, activeSession.lorebook);
-      setVisibleMessageCount(initialCtxCount);
+      setVisibleMessageCount(contextMessageCount);
     }
   }, [activeSessionId]);
 
