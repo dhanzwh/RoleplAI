@@ -3902,8 +3902,8 @@ ${charData.mes_example || ''}`;
             className="fixed inset-0 pointer-events-none z-0 overflow-hidden" 
             aria-hidden="true"
             style={{
-              transform: "translateZ(0)",
-              willChange: "transform",
+              // Avoid pinning a full-screen image to its own GPU layer while idle.
+              // The browser can still promote it temporarily for the opacity transition.
               contain: "strict",
             }}
           >
@@ -3913,10 +3913,8 @@ ${charData.mes_example || ''}`;
                 backgroundImage: `url("${displayedBgImage}")`,
                 opacity: Math.max(0, Math.min(100, settings.chatBgOpacity ?? 35)) / 100,
                 filter: (settings.chatBgBlur ?? 0) > 0 ? `blur(${settings.chatBgBlur}px)` : "none",
-                transform: (settings.chatBgBlur ?? 0) > 0 ? "scale(1.05) translateZ(0)" : "translateZ(0)",
-                backfaceVisibility: "hidden",
-                WebkitBackfaceVisibility: "hidden",
-                transition: "background-image 0.6s ease-in-out, opacity 0.5s ease",
+                transform: (settings.chatBgBlur ?? 0) > 0 ? "scale(1.05)" : "none",
+                transition: "opacity 0.5s ease",
               }}
             />
           </div>
