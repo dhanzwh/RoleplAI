@@ -271,12 +271,15 @@ export function extractStoryTimestampFromText(text: string): StoryTimestampResul
 export function extractLatestLorebookTimestamp(lorebook: string): StoryTimestampResult | null {
   if (!lorebook) return null;
 
-  // Match all [Event ...] tags
-  const eventMatches = Array.from(lorebook.matchAll(/\[Event\s+([^\]]+)\]/gi));
-  if (eventMatches.length === 0) return null;
+  // Keep only the latest event match instead of allocating an array of every tag.
+  const eventRegex = /\[Event\s+([^\]]+)\]/gi;
+  let lastTag: string | null = null;
+  let eventMatch: RegExpExecArray | null;
+  while ((eventMatch = eventRegex.exec(lorebook)) !== null) {
+    lastTag = eventMatch[1];
+  }
+  if (!lastTag) return null;
 
-  // Take the last event
-  const lastTag = eventMatches[eventMatches.length - 1][1];
   const parsed = extractStoryTimestampFromText(lastTag);
   if (parsed) {
     // Increment minute by 2 for chronological narrative continuation
