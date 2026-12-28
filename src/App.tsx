@@ -1959,7 +1959,9 @@ export default function App() {
   }, [renderedMessages]);
 
   // Upward scroll handler to automatically unhide older messages when user scrolls near the top
-  const handleChatScroll = useCallback(() => {
+  // Keep the scroll handler identity stable while reading the latest session
+  // and window state through useEventCallback's refreshed function reference.
+  const handleChatScroll = useEventCallback(() => {
     const container = chatContainerRef.current;
     if (!container || !activeSession) return;
 
@@ -1976,7 +1978,7 @@ export default function App() {
       // Load next batch of 20 messages
       setVisibleMessageCount(prev => Math.min(total, Math.max(prev, contextMessageCount) + 20));
     }
-  }, [activeSession, visibleMessageCount, contextMessageCount]);
+  });
 
   const downloadTextFile = (filename: string, content: string) => {
     try {
