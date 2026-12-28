@@ -1458,7 +1458,11 @@ export function extractVehicleSpatialContinuity(
 
 export const getBatchWordSet = (content: string): Set<string> => {
   const words = content.toLowerCase().match(/[\p{L}\p{N}_]{4,}/gu) || [];
-  return new Set(words.filter(w => !STOPWORDS.has(w)));
+  const result = new Set<string>();
+  for (const word of words) {
+    if (!STOPWORDS.has(word)) result.add(word);
+  }
+  return result;
 };
 
 export const isRedundantBatch = (candidate: MemoryBatch, selectedBatches: MemoryBatch[]): boolean => {
