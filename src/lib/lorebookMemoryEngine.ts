@@ -41,6 +41,40 @@ export {
 // Global Vector Cache: maps `${modelName}:::${textHash}` -> Normalized vector embedding
 export const globalVectorCache = new Map<string, { vector: number[]; modelName: string; textHash: string }>();
 
+// Keep embedding caches small on mobile browsers. Float arrays are expensive once
+// Map/object overhead and persisted structured-clone copies are included.
+const MAX_GLOBAL_VECTOR_CACHE_ENTRIES = 2500;
+const MAX_QUERY_VECTOR_CACHE_ENTRIES = 250;
+
+function getCachedVector(key: string) {
+  const value = globalVectorCache.get(key);
+  if (value) {
+    globalVectorCache.delete(key);
+    globalVectorCache.set(key, value);
+  }
+  return value;
+}
+
+function setCachedVector(key: string, value: { vector: number[]; modelName: string; textHash: string }): void {
+  globalVectorCache.delete(key);
+  globalVectorCache.set(key, value);
+  while (globalVectorCache.size > MAX_GLOBAL_VECTOR_CACHE_ENTRIES) {
+    const oldestKey = globalVectorCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    globalVectorCache.delete(oldestKey);
+  }
+}
+
+function setCachedQueryVector(key: string, value: number[]): void {
+  queryVectorCache.delete(key);
+  queryVectorCache.set(key, value);
+  while (queryVectorCache.size > MAX_QUERY_VECTOR_CACHE_ENTRIES) {
+    const oldestKey = queryVectorCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    queryVectorCache.delete(oldestKey);
+  }
+}
+
 // Persistent IndexedDB & LocalStorage storage management for vector embeddings
 const VECTOR_CACHE_STORAGE_KEY = "tavern_lorebook_vector_cache_v2";
 const QUERY_CACHE_STORAGE_KEY = "tavern_lorebook_query_cache_v2";
@@ -58,9 +92,9 @@ export async function initPersistentVectorStore(): Promise<number> {
 
     let loadedCount = 0;
     if (storedVectors && typeof storedVectors === "object") {
-      for (const [k, v] of Object.entries(storedVectors)) {
+      for (const [k, v] of Object.entries(storedVectors).slice(-MAX_GLOBAL_VECTOR_CACHE_ENTRIES)) {
         if (v && Array.isArray(v.vector) && v.vector.length > 0) {
-          globalVectorCache.set(k, v);
+          setCachedVector(k, v);
           loadedCount++;
         }
       }
@@ -68,9 +102,9 @@ export async function initPersistentVectorStore(): Promise<number> {
     }
 
     if (storedQueries && typeof storedQueries === "object") {
-      for (const [k, v] of Object.entries(storedQueries)) {
+      for (const [k, v] of Object.entries(storedQueries).slice(-MAX_QUERY_VECTOR_CACHE_ENTRIES)) {
         if (Array.isArray(v) && v.length > 0) {
-          queryVectorCache.set(k, v);
+          setCachedQueryVector(k, v);
         }
       }
     }
