@@ -1207,24 +1207,13 @@ export default function App() {
       }
     };
 
-    // Ultimate polling fallback in case window communication or storage event fails inside iframes
-    const pollInterval = setInterval(() => {
-      const tokenInStorage = safeLocalStorage.getItem("google_access_token");
-      if (tokenInStorage) {
-        setGoogleToken(tokenInStorage);
-        safeSessionStorage.setItem("google_access_token", tokenInStorage);
-        fetchGoogleProfile(tokenInStorage, false);
-        safeLocalStorage.removeItem("google_access_token");
-        safeLocalStorage.removeItem("google_auth_success_trigger");
-      }
-    }, 500);
-
+    // Cross-window postMessage and the native storage event cover the OAuth callback.
+    // Avoid a permanent 500 ms localStorage polling loop on battery-powered mobile devices.
     window.addEventListener("message", handleAuthMessage);
     window.addEventListener("storage", handleStorageChange);
     return () => {
       window.removeEventListener("message", handleAuthMessage);
       window.removeEventListener("storage", handleStorageChange);
-      clearInterval(pollInterval);
     };
   }, []);
 
@@ -1653,15 +1642,8 @@ export default function App() {
             messages: session.messages.map((m: ChatMessage) => m.id ? m : { ...m, id: safeRandomUUID() })
           }));
 
-          // Hydrate any cached vectored lorebook sessions
-          sessionsWithIds.forEach((s: ChatSession) => {
-            if (s.vectoredLorebook) {
-              try {
-                lorebookMemoryEngine.hydrateVectoredSession(s.id, s.vectoredLorebook);
-              } catch (_) {}
-            }
-          });
-
+          // Keep the in-memory vector index scoped to the one active session.
+          // Hydrating every archived chat at startup multiplies memory use on mobile.
           setSessions(sessionsWithIds);
           
           const savedActiveId = safeLocalStorage.getItem("active_session_id");
@@ -1672,6 +1654,11 @@ export default function App() {
           setActiveSessionId(chosenSessionId);
           
           const chosenSession = sessionsWithIds.find((s: ChatSession) => s.id === chosenSessionId) || defaultSession;
+          if (chosenSession.vectoredLorebook) {
+            try {
+              lorebookMemoryEngine.hydrateVectoredSession(chosenSession.id, chosenSession.vectoredLorebook);
+            } catch (_) {}
+          }
           setSettings({
             ...initialSettings,
             systemPrompt: chosenSession.systemPrompt || initialSettings.systemPrompt || DEFAULT_SETTINGS.systemPrompt
@@ -2157,6 +2144,12 @@ export default function App() {
   };
 
   const handleSelectSession = (id: string) => {
+    if (id !== activeSessionIdRef.current) {
+      // Invalidate the current stream immediately. Its async iterator exits on the next chunk.
+      generationRunIdRef.current += 1;
+      setIsTyping(false);
+      cancelAutoRegenerate(false);
+    }
     setActiveSessionId(id);
     const session = sessions.find(s => s.id === id);
     if (session) {
@@ -2174,6 +2167,9 @@ export default function App() {
   };
 
   const createNewSession = () => {
+    generationRunIdRef.current += 1;
+    setIsTyping(false);
+    cancelAutoRegenerate(false);
     const newSession: ChatSession = {
       id: safeRandomUUID(),
       name: "Obrolan Baru",
