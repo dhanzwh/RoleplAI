@@ -1537,7 +1537,7 @@ export interface SmartMemoryContextResult {
 export class LorebookMemoryEngine {
   private static instance: LorebookMemoryEngine;
   private cache: Map<string, IndexedLorebookSession> = new Map();
-  private maxCachedSessions: number = 30;
+  private maxCachedSessions: number = 6;
   private static sessionEmbeddingLocks: Map<string, Promise<void>> = new Map();
 
   public static getInstance(): LorebookMemoryEngine {
@@ -1631,19 +1631,19 @@ export class LorebookMemoryEngine {
   }
 
   private pruneCache(): void {
-    if (this.cache.size <= this.maxCachedSessions) return;
-    
-    let oldestKey: string | null = null;
-    let oldestTime = Infinity;
-    
-    for (const [key, session] of this.cache.entries()) {
-      if (session.lastAccessed < oldestTime) {
-        oldestTime = session.lastAccessed;
-        oldestKey = key;
+    // Evict least-recently-used indexed sessions until the mobile memory budget is met.
+    while (this.cache.size > this.maxCachedSessions) {
+      let oldestKey: string | null = null;
+      let oldestTime = Infinity;
+
+      for (const [key, session] of this.cache.entries()) {
+        if (session.lastAccessed < oldestTime) {
+          oldestTime = session.lastAccessed;
+          oldestKey = key;
+        }
       }
-    }
-    
-    if (oldestKey) {
+
+      if (!oldestKey) break;
       this.cache.delete(oldestKey);
     }
   }
