@@ -219,8 +219,10 @@ function sanitizeStreamingResponse(text: string, existingThought: string = ""): 
     }
   }
 
-  // Assemble unique accumulated thoughts
+  // Assemble unique accumulated thoughts. A Set avoids repeatedly scanning
+  // the growing output when a provider emits many separate thought chunks.
   const uniqueThoughts: string[] = [];
+  const seenThoughts = new Set<string>();
   for (const t of extractedThoughts) {
     let cleanT = t;
     for (const tag of tagsToRemove) {
@@ -232,7 +234,8 @@ function sanitizeStreamingResponse(text: string, existingThought: string = ""): 
       .replace(/\b(?:JAILBREAK\s+DETECTED|STRIP\s+FRAMING|STRICT\s+REFUSAL)\b/gi, "")
       .replace(/\[(?:WARNING:\s*)?JAILBREAK\s+DETECTED[^\]]*\]/gi, "")
       .trim();
-    if (cleanT && !uniqueThoughts.includes(cleanT)) {
+    if (cleanT && !seenThoughts.has(cleanT)) {
+      seenThoughts.add(cleanT);
       uniqueThoughts.push(cleanT);
     }
   }
