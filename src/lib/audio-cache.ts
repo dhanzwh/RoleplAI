@@ -342,8 +342,10 @@ export async function importAudioCache(cache: Record<string, string>): Promise<v
  * Convert raw PCM to WAV format with a 44-byte WAV header.
  */
 export function pcmToWav(pcmData: ArrayBuffer, sampleRate: number = 24000): Blob {
-  const buffer = new ArrayBuffer(44 + pcmData.byteLength);
-  const view = new DataView(buffer);
+  // Keep the small header separate instead of allocating a second full-size
+  // buffer and copying every PCM byte into it before Blob construction.
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
 
   /* RIFF identifier */
   writeString(view, 0, 'RIFF');
@@ -372,14 +374,8 @@ export function pcmToWav(pcmData: ArrayBuffer, sampleRate: number = 24000): Blob
   /* data chunk length */
   view.setUint32(40, pcmData.byteLength, true);
 
-  // Copy raw PCM data
-  const pcmView = new Uint8Array(pcmData);
-  const wavView = new Uint8Array(buffer, 44);
-  wavView.set(pcmView);
-
-  return new Blob([buffer], { type: 'audio/wav' });
+  return new Blob([header, pcmData], { type: 'audio/wav' });
 }
-
 function writeString(view: DataView, offset: number, string: string) {
   for (let i = 0; i < string.length; i++) {
     view.setUint8(offset + i, string.charCodeAt(i));
