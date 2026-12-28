@@ -7,8 +7,53 @@ const audioCacheStore = localforage.createInstance({
   storeName: "audio_cache"
 });
 
-// Memory cache as a fast dual-layer cache
+// Memory cache as a fast dual-layer cache.
 const memoryAudioCache = new Map<string, string>();
+// Prefix indexes avoid rescanning every cached audio entry for message variants.
+type AudioPrefixIndex = Map<string, Set<string>>;
+const memoryAudioPrefixIndex: AudioPrefixIndex = new Map();
+let persistedAudioPrefixIndex: AudioPrefixIndex | null = null;
+let persistedAudioPrefixIndexPromise: Promise<AudioPrefixIndex> | null = null;
+
+function addAudioKeyToIndex(index: AudioPrefixIndex, key: string): void {
+  for (let separator = key.indexOf("_"); separator > 0; separator = key.indexOf("_", separator + 1)) {
+    const prefix = key.slice(0, separator);
+    let keys = index.get(prefix);
+    if (!keys) index.set(prefix, keys = new Set());
+    keys.add(key);
+  }
+}
+
+function removeAudioKeyFromIndex(index: AudioPrefixIndex, key: string): void {
+  for (let separator = key.indexOf("_"); separator > 0; separator = key.indexOf("_", separator + 1)) {
+    const prefix = key.slice(0, separator);
+    const keys = index.get(prefix);
+    if (!keys) continue;
+    keys.delete(key);
+    if (keys.size === 0) index.delete(prefix);
+  }
+}
+
+function rememberAudio(key: string, value: string): void {
+  memoryAudioCache.set(key, value);
+  addAudioKeyToIndex(memoryAudioPrefixIndex, key);
+}
+
+async function getPersistedAudioPrefixIndex(): Promise<AudioPrefixIndex> {
+  if (persistedAudioPrefixIndex) return persistedAudioPrefixIndex;
+  if (!persistedAudioPrefixIndexPromise) {
+    persistedAudioPrefixIndexPromise = audioCacheStore.keys().then(keys => {
+      const index: AudioPrefixIndex = new Map();
+      for (const key of keys) addAudioKeyToIndex(index, key);
+      persistedAudioPrefixIndex = index;
+      return index;
+    }).catch(error => {
+      persistedAudioPrefixIndexPromise = null;
+      throw error;
+    });
+  }
+  return persistedAudioPrefixIndexPromise;
+}
 
 /**
  * Get cached audio base64 data for a message ID or cache key.
@@ -22,30 +67,32 @@ export async function getCachedAudio(messageIdOrKey: string): Promise<string | n
     return memoryAudioCache.get(messageIdOrKey) || null;
   }
   
-  // 2. Prefix match in memory cache (e.g. if key was stored as `${messageId}__...`)
-  for (const [k, v] of memoryAudioCache.entries()) {
-    if (k.startsWith(`${messageIdOrKey}__`) || k.startsWith(`${messageIdOrKey}_`)) {
-      return v || null;
+  // 2. Prefix match in memory cache using the derived index.
+  const memoryMatches = memoryAudioPrefixIndex.get(messageIdOrKey);
+  if (memoryMatches) {
+    for (const key of memoryMatches) {
+      const value = memoryAudioCache.get(key);
+      if (value) return value;
     }
   }
 
-  // 3. Exact match in IndexedDB
+  // 3. Exact IndexedDB match, then one lazily-built prefix index.
   try {
     const cachedData = await audioCacheStore.getItem<string>(messageIdOrKey);
     if (cachedData) {
-      memoryAudioCache.set(messageIdOrKey, cachedData);
+      rememberAudio(messageIdOrKey, cachedData);
       return cachedData;
     }
 
-    // 4. Prefix match in IndexedDB
-    const keys = await audioCacheStore.keys();
-    for (const k of keys) {
-      if (k.startsWith(`${messageIdOrKey}__`) || k.startsWith(`${messageIdOrKey}_`)) {
-        const val = await audioCacheStore.getItem<string>(k);
-        if (val) {
-          memoryAudioCache.set(messageIdOrKey, val);
-          memoryAudioCache.set(k, val);
-          return val;
+    const prefixIndex = await getPersistedAudioPrefixIndex();
+    const matchingKeys = prefixIndex.get(messageIdOrKey);
+    if (matchingKeys) {
+      for (const key of matchingKeys) {
+        const value = await audioCacheStore.getItem<string>(key);
+        if (value) {
+          rememberAudio(messageIdOrKey, value);
+          rememberAudio(key, value);
+          return value;
         }
       }
     }
@@ -64,10 +111,11 @@ export async function cacheAudio(key: string, base64Data: string): Promise<void>
   if (!key || !base64Data) return;
   
   // Save to memory cache
-  memoryAudioCache.set(key, base64Data);
+  rememberAudio(key, base64Data);
   
   try {
     await audioCacheStore.setItem(key, base64Data);
+    if (persistedAudioPrefixIndex) addAudioKeyToIndex(persistedAudioPrefixIndex, key);
   } catch (error) {
     console.warn("Failed to save audio to IndexedDB cache", error);
   }
@@ -78,20 +126,22 @@ export async function cacheAudio(key: string, base64Data: string): Promise<void>
  */
 export async function clearCachedAudio(messageId: string): Promise<void> {
   if (!messageId) return;
+  const memoryMatches = [...(memoryAudioPrefixIndex.get(messageId) ?? [])];
   memoryAudioCache.delete(messageId);
-  for (const k of Array.from(memoryAudioCache.keys())) {
-    if (k.startsWith(`${messageId}__`) || k.startsWith(`${messageId}_`)) {
-      memoryAudioCache.delete(k);
-    }
+  for (const key of memoryMatches) {
+    memoryAudioCache.delete(key);
+    removeAudioKeyFromIndex(memoryAudioPrefixIndex, key);
   }
+  removeAudioKeyFromIndex(memoryAudioPrefixIndex, messageId);
   try {
     await audioCacheStore.removeItem(messageId);
-    const keys = await audioCacheStore.keys();
-    for (const k of keys) {
-      if (k.startsWith(`${messageId}__`) || k.startsWith(`${messageId}_`)) {
-        await audioCacheStore.removeItem(k);
-      }
+    const prefixIndex = await getPersistedAudioPrefixIndex();
+    const matchingKeys = [...(prefixIndex.get(messageId) ?? [])];
+    for (const key of matchingKeys) {
+      await audioCacheStore.removeItem(key);
+      removeAudioKeyFromIndex(prefixIndex, key);
     }
+    removeAudioKeyFromIndex(prefixIndex, messageId);
   } catch (error) {
     console.warn("Failed to clear audio from IndexedDB cache", error);
   }
@@ -102,6 +152,9 @@ export async function clearCachedAudio(messageId: string): Promise<void> {
  */
 export async function clearAllAudioCache(): Promise<void> {
   memoryAudioCache.clear();
+  memoryAudioPrefixIndex.clear();
+  persistedAudioPrefixIndex = new Map();
+  persistedAudioPrefixIndexPromise = null;
   try {
     await audioCacheStore.clear();
   } catch (error) {
@@ -184,7 +237,7 @@ export async function importAudioCache(cache: Record<string, string>): Promise<v
   try {
     for (const [key, val] of Object.entries(cache)) {
       if (key && val && typeof val === "string") {
-        memoryAudioCache.set(key, val);
+        rememberAudio(key, val);
         try {
           await audioCacheStore.setItem(key, val);
         } catch (e) {

@@ -4,21 +4,28 @@
  */
 
 /**
- * Accurately estimates token count for Gemini / LLM models based on BPE-style word,
- * punctuation, and whitespace segmentation (~3.6-3.8 chars/token).
+ * Reused token segments and first-character classifiers avoid allocating a full
+ * match array and running multiple regular expressions for every segment.
+ * Segmentation and the per-segment estimate formula remain unchanged.
  */
+const TOKEN_SEGMENT_REGEX = /[\p{L}\p{N}]+|[^\s\p{L}\p{N}]+|\s+/gu;
+const TOKEN_WHITESPACE_REGEX = /^\s+$/;
+const TOKEN_WORD_START_REGEX = /^[\p{L}\p{N}]/u;
+
 export function estimateTokenCount(text: string): number {
   if (!text) return 0;
-  const tokens = text.match(/[\p{L}\p{N}]+|[^\s\p{L}\p{N}]+|\s+/gu);
-  if (!tokens) return Math.max(1, Math.ceil(text.length / 3.8));
   let count = 0;
-  for (const t of tokens) {
-    if (/^\s+$/.test(t)) {
-      count += Math.ceil(t.length / 4);
-    } else if (/^[\p{L}\p{N}]+$/u.test(t)) {
-      count += Math.max(1, Math.ceil(t.length / 3.6));
+  let match: RegExpExecArray | null;
+  TOKEN_SEGMENT_REGEX.lastIndex = 0;
+  while ((match = TOKEN_SEGMENT_REGEX.exec(text)) !== null) {
+    const token = match[0];
+    const first = token.charAt(0);
+    if (TOKEN_WHITESPACE_REGEX.test(first)) {
+      count += Math.ceil(token.length / 4);
+    } else if (TOKEN_WORD_START_REGEX.test(first)) {
+      count += Math.max(1, Math.ceil(token.length / 3.6));
     } else {
-      count += Math.max(1, Math.ceil(t.length / 2));
+      count += Math.max(1, Math.ceil(token.length / 2));
     }
   }
   return Math.max(1, count);
