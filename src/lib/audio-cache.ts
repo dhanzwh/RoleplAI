@@ -187,6 +187,7 @@ export async function clearCachedAudio(messageId: string): Promise<void> {
     for (const key of matchingKeys) {
       await audioCacheStore.removeItem(key);
       removeAudioKeyFromIndex(prefixIndex, key);
+      persistedAudioKeys?.delete(key);
     }
     removeAudioKeyFromIndex(prefixIndex, messageId);
     persistedAudioKeys?.delete(messageId);
