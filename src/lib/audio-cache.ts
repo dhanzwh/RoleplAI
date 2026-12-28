@@ -174,8 +174,12 @@ export async function cacheAudio(key: string, base64Data: string): Promise<void>
 export async function clearCachedAudio(messageId: string): Promise<void> {
   if (!messageId) return;
   const memoryMatches = [...(memoryAudioPrefixIndex.get(messageId) ?? [])];
+  const exactMemoryValue = memoryAudioCache.get(messageId);
+  if (exactMemoryValue) memoryAudioCacheChars -= exactMemoryValue.length;
   memoryAudioCache.delete(messageId);
   for (const key of memoryMatches) {
+    const cachedValue = memoryAudioCache.get(key);
+    if (cachedValue) memoryAudioCacheChars -= cachedValue.length;
     memoryAudioCache.delete(key);
     removeAudioKeyFromIndex(memoryAudioPrefixIndex, key);
   }
