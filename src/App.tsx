@@ -342,6 +342,12 @@ const MessageEditForm = memo(({
   );
 });
 
+const MemoizedMarkdown = memo(({ content, className }: { content: string; className?: string }) => (
+  <div className={cn("markdown-body max-w-none break-words overflow-hidden", className)}>
+    <ReactMarkdown>{content}</ReactMarkdown>
+  </div>
+));
+
 const MessageItem = memo(({
   msg,
   idx,
@@ -514,9 +520,7 @@ const MessageItem = memo(({
                   isStreaming ? (
                     <div className="whitespace-pre-wrap break-words overflow-hidden">{msg.text}</div>
                   ) : (
-                    <div className="markdown-body max-w-none break-words overflow-hidden">
-                      <ReactMarkdown>{msg.text}</ReactMarkdown>
-                    </div>
+                    <MemoizedMarkdown content={msg.text} />
                   )
                 )}
                 {msg.role === "model" && msg.summary && isSummaryExpanded && (
@@ -525,9 +529,7 @@ const MessageItem = memo(({
                       <span className="text-[10px] uppercase tracking-wider font-bold text-emerald-300">Grouped memory summary</span>
                       <span className="text-[9px] text-emerald-400/70">v4.5 · candidate evidence</span>
                     </div>
-                    <div className="markdown-body text-[12.5px] leading-relaxed text-emerald-50/90">
-                      <ReactMarkdown>{msg.summary}</ReactMarkdown>
-                    </div>
+                    <MemoizedMarkdown content={msg.summary} className="text-[12.5px] leading-relaxed text-emerald-50/90" />
                   </div>
                 )}
 
