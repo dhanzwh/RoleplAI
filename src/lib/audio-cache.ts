@@ -95,6 +95,28 @@ async function getPersistedAudioPrefixIndex(): Promise<AudioPrefixIndex> {
 }
 
 /**
+ * Keep the lazily-built persisted index consistent with writes that race its
+ * initial keys() snapshot. Only waits when an index build is already in flight.
+ */
+async function registerPersistedAudioKey(key: string): Promise<void> {
+  if (persistedAudioPrefixIndex) {
+    addAudioKeyToIndex(persistedAudioPrefixIndex, key);
+    persistedAudioKeys?.add(key);
+    return;
+  }
+
+  if (persistedAudioPrefixIndexPromise) {
+    try {
+      const index = await persistedAudioPrefixIndexPromise;
+      addAudioKeyToIndex(index, key);
+      persistedAudioKeys?.add(key);
+    } catch {
+      // A failed index build is retried by the next lookup.
+    }
+  }
+}
+
+/**
  * Check cache availability without loading large audio payloads from IndexedDB.
  * The key list is fetched once and reused for all message bubbles.
  */
@@ -172,8 +194,7 @@ export async function cacheAudio(key: string, base64Data: string): Promise<void>
   
   try {
     await audioCacheStore.setItem(key, base64Data);
-    if (persistedAudioPrefixIndex) addAudioKeyToIndex(persistedAudioPrefixIndex, key);
-    if (persistedAudioKeys) persistedAudioKeys.add(key);
+    await registerPersistedAudioKey(key);
   } catch (error) {
     console.warn("Failed to save audio to IndexedDB cache", error);
   }
