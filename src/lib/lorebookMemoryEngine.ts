@@ -1283,8 +1283,16 @@ export function extractEventEntities(text: string): EventEntities {
  */
 export function extractKeyPhrases(text: string): string[] {
   if (!text) return [];
-  const words = text.toLowerCase().match(/[\p{L}\p{N}_]{3,}/gu) || [];
-  const cleanWords = words.filter(w => !STOPWORDS.has(w));
+  const cleanWords = text.toLowerCase().match(/[\p{L}\p{N}_]{3,}/gu) || [];
+  // Compact in place to avoid allocating a second word array for stopword removal.
+  let writeIndex = 0;
+  for (let readIndex = 0; readIndex < cleanWords.length; readIndex++) {
+    const word = cleanWords[readIndex];
+    if (!STOPWORDS.has(word)) {
+      cleanWords[writeIndex++] = word;
+    }
+  }
+  cleanWords.length = writeIndex;
   const phrases = new Set<string>();
 
   // 2-grams
