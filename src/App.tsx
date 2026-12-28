@@ -17,7 +17,7 @@ import ReactMarkdown from "react-markdown";
 import { extractTavernCharacter } from "./lib/png-parser";
 import { generateChatResponseStream, ChatMessage, GeminiSettings, generateTTS, playPCMBase64, PlayingAudio, notifyIncrementalSummary, removeSummaryChunkApi, computeContextMessageCount, detectAndFetchSceneBackground } from "./lib/gemini";
 import { cn } from "./lib/utils";
-import { getCachedAudio, cacheAudio, clearCachedAudio, clearAllAudioCache, base64ToWavBlob, exportAllAudioCache, importAudioCache, exportAudioCacheForSession } from "./lib/audio-cache";
+import { getCachedAudio, hasCachedAudio, cacheAudio, clearCachedAudio, clearAllAudioCache, base64ToWavBlob, exportAllAudioCache, importAudioCache, exportAudioCacheForSession } from "./lib/audio-cache";
 import { resolveStoryTimestamp } from "./lib/storyTimestamp";
 import { BG_PRESETS, parseApiKeysCount } from "./constants/bgPresets";
 import { parseApiKeys } from "./lib/identityCloak";
@@ -397,22 +397,17 @@ const MessageItem = memo(({
 
   useEffect(() => {
     let isMounted = true;
-    const checkCacheStatus = async () => {
-      const idToUse = msg.id;
-      if (idToUse) {
-        const cached = await getCachedAudio(idToUse);
-        if (isMounted) {
-          setHasCache(!!cached);
-        }
-      } else {
-        if (isMounted) setHasCache(false);
-      }
-    };
-    checkCacheStatus();
+    if (!msg.id) {
+      setHasCache(false);
+      return () => { isMounted = false; };
+    }
+    void hasCachedAudio(msg.id).then(cached => {
+      if (isMounted) setHasCache(cached);
+    });
     return () => {
       isMounted = false;
     };
-  }, [msg.id, isPlayingTTS, isLoadingTTS]);
+  }, [msg.id]);
 
   return (
     <div className={cn("flex gap-3 md:gap-4 max-w-4xl mx-auto", msg.role === "user" ? "flex-row-reverse" : "flex-row")}>
