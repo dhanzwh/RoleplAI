@@ -17,6 +17,7 @@ let memoryAudioCacheChars = 0;
 type AudioPrefixIndex = Map<string, Set<string>>;
 const memoryAudioPrefixIndex: AudioPrefixIndex = new Map();
 let persistedAudioPrefixIndex: AudioPrefixIndex | null = null;
+let persistedAudioKeys: Set<string> | null = null;
 let persistedAudioPrefixIndexPromise: Promise<AudioPrefixIndex> | null = null;
 
 function addAudioKeyToIndex(index: AudioPrefixIndex, key: string): void {
@@ -73,6 +74,7 @@ async function getPersistedAudioPrefixIndex(): Promise<AudioPrefixIndex> {
       const index: AudioPrefixIndex = new Map();
       for (const key of keys) addAudioKeyToIndex(index, key);
       persistedAudioPrefixIndex = index;
+      persistedAudioKeys = new Set(keys);
       return index;
     }).catch(error => {
       persistedAudioPrefixIndexPromise = null;
@@ -80,6 +82,23 @@ async function getPersistedAudioPrefixIndex(): Promise<AudioPrefixIndex> {
     });
   }
   return persistedAudioPrefixIndexPromise;
+}
+
+/**
+ * Check cache availability without loading large audio payloads from IndexedDB.
+ * The key list is fetched once and reused for all message bubbles.
+ */
+export async function hasCachedAudio(messageId: string): Promise<boolean> {
+  if (!messageId) return false;
+  if (memoryAudioCache.has(messageId) || memoryAudioPrefixIndex.has(messageId)) return true;
+  try {
+    await getPersistedAudioPrefixIndex();
+    if (persistedAudioKeys?.has(messageId)) return true;
+    return !!persistedAudioPrefixIndex?.get(messageId)?.size;
+  } catch (error) {
+    console.warn("Failed to check audio cache status", error);
+    return false;
+  }
 }
 
 /**
@@ -143,6 +162,7 @@ export async function cacheAudio(key: string, base64Data: string): Promise<void>
   try {
     await audioCacheStore.setItem(key, base64Data);
     if (persistedAudioPrefixIndex) addAudioKeyToIndex(persistedAudioPrefixIndex, key);
+    if (persistedAudioKeys) persistedAudioKeys.add(key);
   } catch (error) {
     console.warn("Failed to save audio to IndexedDB cache", error);
   }
@@ -169,6 +189,8 @@ export async function clearCachedAudio(messageId: string): Promise<void> {
       removeAudioKeyFromIndex(prefixIndex, key);
     }
     removeAudioKeyFromIndex(prefixIndex, messageId);
+    persistedAudioKeys?.delete(messageId);
+    for (const key of memoryMatches) persistedAudioKeys?.delete(key);
   } catch (error) {
     console.warn("Failed to clear audio from IndexedDB cache", error);
   }
@@ -182,6 +204,7 @@ export async function clearAllAudioCache(): Promise<void> {
   memoryAudioCacheChars = 0;
   memoryAudioPrefixIndex.clear();
   persistedAudioPrefixIndex = new Map();
+  persistedAudioKeys = new Set();
   persistedAudioPrefixIndexPromise = null;
   try {
     await audioCacheStore.clear();
