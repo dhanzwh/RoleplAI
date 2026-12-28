@@ -1113,15 +1113,28 @@ export default function App() {
     const sid = activeSessionIdRef.current;
     const sess = sessionsRef.current.find(s => s.id === sid);
     if (!sid || !sess) return;
-    const lastModelIdx = [...sess.messages].reverse().findIndex(m => m.role === "model" && m.text.trim());
-    if (lastModelIdx === -1) {
+    let actualIdx = -1;
+    for (let i = sess.messages.length - 1; i >= 0; i--) {
+      const message = sess.messages[i];
+      if (message.role === "model" && message.text.trim()) {
+        actualIdx = i;
+        break;
+      }
+    }
+    if (actualIdx === -1) {
       setToast({ message: "Belum ada respons AI pada obrolan ini untuk dideteksi.", type: "error" });
       return;
     }
-    const actualIdx = sess.messages.length - 1 - lastModelIdx;
+
     const lastModelMsg = sess.messages[actualIdx];
-    const prevUserMsg = [...sess.messages.slice(0, actualIdx)].reverse().find(m => m.role === "user");
-    await triggerSceneBgUpdate(sid, lastModelMsg.text, prevUserMsg?.text || "", true);
+    let previousUserText = "";
+    for (let i = actualIdx - 1; i >= 0; i--) {
+      if (sess.messages[i].role === "user") {
+        previousUserText = sess.messages[i].text;
+        break;
+      }
+    }
+    await triggerSceneBgUpdate(sid, lastModelMsg.text, previousUserText, true);
   }, [triggerSceneBgUpdate]);
 
   // Statistics Dashboard States
