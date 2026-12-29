@@ -438,6 +438,36 @@ export class MemoryV4HostManager {
     fs.renameSync(tmp, target);
   }
 
+  /** Persists the derived semantic sidecar atomically after source lifecycle changes. */
+  private persistSemanticIndex(safeId: string, index: SemanticRetrievalIndex): void {
+    this.ensureDirs();
+    const target = resolveConfinedPath(this.baseDir, `${safeId}.semantic.rpmi`);
+    const tmp = resolveConfinedPath(this.baseDir, `${safeId}.semantic.rpmi.tmp`);
+    if (index.size === 0) {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      if (fs.existsSync(target)) fs.unlinkSync(target);
+      return;
+    }
+    fs.writeFileSync(tmp, index.toBinary());
+    fs.renameSync(tmp, target);
+  }
+
+  /**
+   * Removes vectors whenever the authoritative source ledger reports a
+   * changed, added, or removed record. A changed text can retain the same
+   * sourceRevision and stable segment ID, so revision strings alone are not
+   * sufficient to decide whether an embedding is still valid.
+   */
+  private invalidateSemanticDocuments(safeId: string, state: SessionState, recordIds: string[]): number {
+    if (!state.semanticIndex || recordIds.length === 0) return 0;
+    let removed = 0;
+    for (const recordId of new Set(recordIds)) {
+      if (state.semanticIndex.remove(recordId)) removed++;
+    }
+    if (removed > 0) this.persistSemanticIndex(safeId, state.semanticIndex);
+    return removed;
+  }
+
   private persistAudit(safeId: string, audit: LorebookImmutabilityAudit): void {
     this.ensureDirs();
     const target = resolveConfinedPath(this.baseDir, `${safeId}.audit.json`);
@@ -579,7 +609,12 @@ export class MemoryV4HostManager {
 
     // Import into the v4.0 facade under a dedicated immutable namespace.
     // Other sources (e.g. derived turns, curated episodes) remain preserved.
-    state.engine.importLorebookChunks(IMMUTABLE_LOREBOOK_NAMESPACE, chunks, sourceRevision);
+    const importResult = state.engine.importLorebookChunks(IMMUTABLE_LOREBOOK_NAMESPACE, chunks, sourceRevision);
+    this.invalidateSemanticDocuments(safeId, state, [
+      ...importResult.index.added,
+      ...importResult.index.updated,
+      ...importResult.index.removed,
+    ]);
     // Reuse the existing deterministic entity catalogue to seed review-only NPC profiles.
     // Existing accepted/manual profiles are never overwritten by lorebook refreshes.
     const profileCandidates = createNpcProfileCandidatesFromLorebook(rawLorebook);
@@ -625,14 +660,15 @@ export class MemoryV4HostManager {
     const { safeId } = this.getSessionPaths(sessionId);
     const state = this.getOrLoadSession(sessionId);
     let recordsCount = 0;
+    const changedRecordIds = new Set<string>();
     for (const input of inputs) {
-      const existing = state.engine.list(input.id);
-      const revisionChanged = existing.some((record) => record.sourceRevision !== input.sourceRevision);
-      if (revisionChanged && state.semanticIndex) {
-        for (const record of existing) state.semanticIndex.remove(record.id);
+      const result = state.engine.ingest(input);
+      recordsCount += result.records.length;
+      for (const id of [...result.index.added, ...result.index.updated, ...result.index.removed]) {
+        changedRecordIds.add(id);
       }
-      recordsCount += state.engine.ingest(input).records.length;
     }
+    this.invalidateSemanticDocuments(safeId, state, [...changedRecordIds]);
     if (inputs.length > 0) this.persistSnapshot(safeId, state.engine);
     return { sourcesCount: inputs.length, recordsCount, revision: state.engine.currentRevision };
   }
@@ -642,12 +678,12 @@ export class MemoryV4HostManager {
   ): { recordsCount: number; revision: number; sourceId: string } {
     const { safeId } = this.getSessionPaths(sessionId);
     const state = this.getOrLoadSession(sessionId);
-    const existing = state.engine.list(input.id);
-    const revisionChanged = existing.some((record) => record.sourceRevision !== input.sourceRevision);
-    if (revisionChanged && state.semanticIndex) {
-      for (const record of existing) state.semanticIndex.remove(record.id);
-    }
     const result = state.engine.ingest(input);
+    this.invalidateSemanticDocuments(safeId, state, [
+      ...result.index.added,
+      ...result.index.updated,
+      ...result.index.removed,
+    ]);
     this.persistSnapshot(safeId, state.engine);
     return {
       recordsCount: result.records.length,
@@ -667,8 +703,8 @@ export class MemoryV4HostManager {
     const { safeId } = this.getSessionPaths(sessionId);
     const state = this.getOrLoadSession(sessionId);
     const removedIds = state.engine.removeSource(sourceId);
-    if (state.semanticIndex) for (const id of removedIds) state.semanticIndex.remove(id);
     const removedCount = removedIds.length;
+    this.invalidateSemanticDocuments(safeId, state, removedIds);
     if (removedCount > 0) this.persistSnapshot(safeId, state.engine);
     return { removedCount, revision: state.engine.currentRevision };
   }
