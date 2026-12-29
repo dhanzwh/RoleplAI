@@ -3,7 +3,6 @@ import {
   AlertCircle,
   BookOpen,
   CalendarClock,
-  CheckCircle2,
   CircleHelp,
   Database,
   Globe2,
