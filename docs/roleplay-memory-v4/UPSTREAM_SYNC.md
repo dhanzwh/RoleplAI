@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream checkpoint: `589fb7acbaade0973a00502268e1deb8506a2360`
+- Synced upstream checkpoint: `772fec2b361ad579168b7b2b451bd1fc766326dc`
 - Sync date: 2026-12-29
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
@@ -18,9 +18,9 @@ The 52 TypeScript files under `src/lib/memoryV4/` are byte-identical to their ca
 The most recent implementation changes include:
 
 - `roleplayMemoryEngine.ts`: revision-scoped exact-duplicate consolidation data now caches the duplicate-member and cluster-provenance lookup maps used by context assembly. Public `consolidate()` still returns detached copies.
-- `episodicMemory.ts`: episode search prepares normalized query text/tokens once per scan, uses a shared token Set for field-overlap membership, and clones only the bounded sorted result set. The raw query remains available for the explicit participant-ID check. Returned episodes remain detached.
+- `episodicMemory.ts`: episode search prepares normalized query text/tokens once per scan, uses a shared token Set for field-overlap membership, and clones only the bounded sorted result set. A WeakMap keyed by private immutable-by-replacement episode records caches normalized field phrases/tokens; same-ID event replacement receives a fresh cache entry. The raw query remains available for the explicit participant-ID check, and returned episodes remain detached.
 - `lorebookSearch.demo.ts`: configurable multi-scale benchmark for ordinary and strict-permission context, isolated memory and episode retrieval, BM25F catalog search, and hybrid reranking.
-- `contextAssemblyRegression.test.ts`: shared regression for consolidation-cache invalidation, source/provenance retention, snapshot restoration, episode result limits, review/knowledge gates, detached values, and exact score/matched-field stability.
+- `contextAssemblyRegression.test.ts`: shared regression for consolidation-cache invalidation, source/provenance retention, snapshot restoration, episode result limits, review/knowledge gates, detached values, exact score/matched-field stability, and same-ID episode replacement invalidation.
 
 The app-only host adapter, Express routes, native Android integration, legacy fallback, and persisted snapshot schema v6 were not overwritten. No campaign corpus, chat history, semantic model weights, or private data was added.
 
@@ -53,19 +53,19 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 
 ## Final verified synchronization checkpoint
 
-- Canonical engine `main`: `589fb7acbaade0973a00502268e1deb8506a2360`.
-- RoleplAI `main`: `33f96aa514818689973316cded101bc39cab7b42`.
+- Canonical engine `main`: `772fec2b361ad579168b7b2b451bd1fc766326dc`.
+- RoleplAI `main` at the verified code checkpoint: `666a47b3f4eaa52927920918eea7ec346aeb648a`.
 - Parity check: 52 of 52 vendored TypeScript implementation/test files match the canonical root-level files. Only the package-level `index.ts` barrel is intentionally excluded.
-- App CI [52453633045](https://github.com/dhanzwh/RoleplAI/actions/runs/52453633045) passed parity, type-check, all 17 app test cases, and the production web build.
-- Android APK [52453632931](https://github.com/dhanzwh/RoleplAI/actions/runs/52453632931) passed and uploaded artifact `RoleplAI-Android-arm64` (artifact ID `18117165594`, 49,047,378 bytes).
+- App CI [52454713370](https://github.com/dhanzwh/RoleplAI/actions/runs/52454713370) passed canonical parity, type-check, all app Memory V4 tests including the same-ID episode replacement regression, and production web build.
+- Android APK workflow [52454713347](https://github.com/dhanzwh/RoleplAI/actions/runs/52454713347) was still building at the last status check; do not claim an APK artifact until this run succeeds.
 - No user data or model weights were included. Snapshot schema remains v6.
 
 ## Benchmark evidence and limitations
 
-- Engine CI run [52453176640](https://github.com/dhanzwh/roleplay-memory-engine/actions/runs/52453176640) passed type-check, build, and the current regression suites on the synchronized implementation.
-- Engine performance run [52453176621](https://github.com/dhanzwh/roleplay-memory-engine/actions/runs/52453176621) completed all synthetic workload checks and uploaded a report artifact.
-- A same-workload before/after pair observed strict episode retrieval moving from 1.898 ms to 1.327 ms median and strict context assembly from 4.401 ms to 3.393 ms at 2,500 memories/250 episodes after reusing query preparation.
-- A later hosted runner was slower across unrelated workloads too, so this is not a stable speedup claim. Repeat measurements under comparable conditions before attributing any percentage change.
+- Engine CI [52454212894](https://github.com/dhanzwh/roleplay-memory-engine/actions/runs/52454212894) passed the per-record episode-cache implementation and same-ID replacement regression.
+- Engine performance run [52454179359](https://github.com/dhanzwh/roleplay-memory-engine/actions/runs/52454179359) completed all synthetic workload checks and uploaded a report artifact.
+- At 2,500 memories/250 episodes, strict episode retrieval medians across separate hosted runs were 1.898 ms baseline, 1.327 ms after query preparation reuse, and 0.152 ms after caching normalized event fields per immutable internal record. Strict context medians in those runs were 4.401, 3.393, and 3.084 ms.
+- The final run also slowed unrelated catalog/hybrid paths, suggesting hosted-runner load. Treat the episode-stage reduction as promising rather than a stable percentage guarantee; no Android device latency, battery, or thermal improvement is claimed.
 
 ## Future synchronization procedure
 
