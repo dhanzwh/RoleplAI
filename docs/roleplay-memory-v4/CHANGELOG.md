@@ -1,5 +1,12 @@
-# Performance sync — upstream engine commit `ed406105c60716d0a0336b9565af662d36d3f020`
+# Performance sync — canonical Memory V4 engine commit `589fb7acbaade0973a00502268e1deb8506a2360`
 
+- Updated RoleplAI's vendored episodicMemory.ts, lorebookSearch.demo.ts, and contextAssemblyRegression.test.ts from the canonical engine; the full 52-file TypeScript mirror now matches upstream.
+- Synced revision-scoped context consolidation lookup reuse and bounded detached episode retrieval.
+- Synced per-search episode query normalization/token reuse and field-overlap Set membership. The participant-ID check still uses the original raw query.
+- Expanded the benchmark harness with isolated strict memory/episode search timings and retained the ordinary/strict context, BM25F, and hybrid workloads.
+- Added the shared context/episode regression program to the app's test:memory-v4 command.
+- No app host adapter, snapshot format, model weights, private lorebook, or campaign data changed.
+- Hosted benchmark timings show variance. No stable percentage speedup or Android/device benefit is claimed.
 - Synced the current upstream geography iteration, hybrid BM25F/RRF ranking, roleplay memory orchestration, and temporal world-state implementations into the app's vendored `src/lib/memoryV4/` modules.
 - Synced the deterministic multi-scale context benchmark and exposed it through `npm run benchmark:memory-v4` plus a manual GitHub Actions workflow.
 - Added an app-side Memory V4 regression-test command and made CI execute the deterministic suite. The real-corpus test remains excluded because it requires a private user-supplied lorebook.
