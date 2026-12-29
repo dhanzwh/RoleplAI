@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "build:android-runtime": "node scripts/build-android-runtime.mjs"
+    "build:android-runtime": "node scripts/build-android-runtime.mjs",
+    "test:memory-v4": "tsx --test src/lib/memoryV4/androidSemanticBridge.test.ts src/lib/memoryV4/characterMindSocial.test.ts src/lib/memoryV4/entityResolution.test.ts src/lib/memoryV4/episodicGeography.test.ts src/lib/memoryV4/factReconciliation.test.ts src/lib/memoryV4/learningToRank.test.ts src/lib/memoryV4/narrativeContinuity.test.ts src/lib/memoryV4/narrativeVoice.test.ts src/lib/memoryV4/roleplayKnowledge.test.ts src/lib/memoryV4/roleplayMemoryEngine.test.ts src/lib/memoryV4/semanticEngine.test.ts src/lib/memoryV4/semanticRetrieval.test.ts src/lib/memoryV4/temporalWorldState.test.ts",
+    "benchmark:memory-v4": "tsx src/lib/memoryV4/lorebookSearch.demo.ts"
   },
   "dependencies": {
     "@google/genai": "^3.8.0",
