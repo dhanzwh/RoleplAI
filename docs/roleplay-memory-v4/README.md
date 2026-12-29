@@ -8,7 +8,7 @@ A modular retrieval, memory, and continuity engine for long-running AI roleplay.
 
 v4.9 recognizes each session's roleplay genre and purpose, selects the correct generation presentation format, and supports explicit switching between campaigns such as D&D tabletop RPG and modern CEO simulation. The mode is persisted in snapshot schema v6; v1-v5 sessions migrate without an invented genre. v4.8 adds scene-local environmental grounding on top of the temporal world-state engine. It distinguishes operational locations from parcel-level activities and requires explicit provenance for environmental effects and phone-call audibility. v4.7 connects the temporal world-state engine with NPC identity evolution, time-aware relationship history, and per-character knowledge provenance. Existing geography, narrative continuity, episodic memory, and character mental-state stores remain the canonical stores for their original concerns.
 
-See [v4.9 campaign mode](./V4.9_ROLEPLAY_MODE.md), [v4.8 world-state grounding](./V4.8_WORLD_STATE_GROUNDING.md), [v4.7 world, NPC, and knowledge evolution](./V4.7_WORLD_NPC_EVOLUTION.md) and [v4.6 NPC identity](./V4.6_NPC_IDENTITY.md).
+See [upstream synchronization notes](./UPSTREAM_SYNC.md) for the canonical source revision, vendored-file policy, and app-side verification commands. See [v4.9 campaign mode](./V4.9_ROLEPLAY_MODE.md), [v4.8 world-state grounding](./V4.8_WORLD_STATE_GROUNDING.md), [v4.7 world, NPC, and knowledge evolution](./V4.7_WORLD_NPC_EVOLUTION.md) and [v4.6 NPC identity](./V4.6_NPC_IDENTITY.md).
 
 ## Non-negotiable project rule
 
