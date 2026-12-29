@@ -7,7 +7,7 @@
 - Fixed the canonical Indonesian multiword address parser and refreshed the two historical tests that still expected snapshot schema v3; both fixes were synchronized back into the vendored app copy.
 - Fixed host-side semantic sidecar invalidation to follow exact added/updated/removed record IDs and persist the resulting RPMI file atomically across single edits, batch edits, lorebook refreshes, and source deletion.
 - Added app integration tests for unchanged revision tokens, stable segment IDs, batch updates, source deletion, and restart persistence.
-- Added an automated CI parity guard that checks all canonical implementation TypeScript modules against the app's vendored `src/lib/memoryV4/` copy on every push and pull request; the package-only `index.ts` barrel is intentionally excluded.
+- Added an automated CI parity guard that checks all canonical implementation TypeScript modules against the app's vendored `src/lib/memoryV4/` copy on app pushes, pull requests, weekly schedule, and manual dispatch; the package-only `index.ts` barrel is intentionally excluded.
 - No campaign data, model weights, runtime dependencies, or snapshot migrations were added.
 
 # v4.9 — Campaign Genre, Purpose & Presentation Recognition
