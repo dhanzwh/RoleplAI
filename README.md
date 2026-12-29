@@ -71,7 +71,7 @@ Current safeguards include:
 
 For the smoothest mobile experience, keep only the features you need enabled, especially automatic scene backgrounds, automatic summarization, TTS, and vector memory indexing. Large character images and very long conversations can still increase memory use.
 
-The vendored Memory V4 engine is synchronized from the canonical [roleplay-memory-engine](https://github.com/dhanzwh/roleplay-memory-engine) repository. See [upstream sync notes](docs/roleplay-memory-v4/UPSTREAM_SYNC.md) for the pinned source revision, regression-test command, and manual benchmark workflow.
+The vendored Memory V4 engine is synchronized from the canonical [roleplay-memory-engine](https://github.com/dhanzwh/roleplay-memory-engine) repository. See [upstream sync notes](docs/roleplay-memory-v4/UPSTREAM_SYNC.md) for the pinned source revision, regression-test command, and manual benchmark workflow. App CI checks this source parity against upstream on every push and pull request.
 
 ## Project structure
 
