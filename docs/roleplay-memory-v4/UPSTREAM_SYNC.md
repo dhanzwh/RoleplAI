@@ -20,8 +20,10 @@ The following files were copied from the canonical engine without app-specific e
 - `roleplayMemoryEngine.ts`
 - `temporalWorldState.ts`
 - `lorebookSearch.demo.ts`
+- `socialRelations.ts` (follow-up canonical fix for Indonesian whitespace tokenization)
+- `episodicGeography.test.ts` and `narrativeVoice.test.ts` (updated schema-v6 regression assertions)
 
-The app already had the other 46 of its 51 vendored engine files byte-identical to upstream at the start of this sync. The implementation changes reduce repeated token scans, rank-object enumeration, geography snapshots, entity collection creation, and world-fact rescans. Ranking formulas, permission gates, source provenance, ordering, and context policy remain unchanged.
+The final parity check confirms all 51 vendored engine files are byte-identical to their matching canonical upstream files. The implementation changes reduce repeated token scans, rank-object enumeration, geography snapshots, entity collection creation, world-fact rescans, and fix multiword Indonesian address-term parsing. Ranking formulas, permission gates, source provenance, ordering, and context policy remain unchanged.
 
 ## App-specific code intentionally kept separate
 
