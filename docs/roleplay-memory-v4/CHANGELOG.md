@@ -1,4 +1,11 @@
-# Performance sync — canonical Memory V4 engine commit `589fb7acbaade0973a00502268e1deb8506a2360`
+# Performance sync — canonical Memory V4 engine commit `772fec2b361ad579168b7b2b451bd1fc766326dc`
+
+- Synced the per-record normalized-field WeakMap cache for episode search and its same-ID replacement regression from the canonical engine.
+- The WeakMap keys only private immutable-by-replacement episode ledger records. Updating an event under the same ID creates a fresh object and therefore a fresh normalized-field cache. Host-visible records remain detached.
+- Expanded the shared context/episode regression to verify same-ID replacement removes stale title/purpose/tag matches while preserving the newest event.
+- RoleplAI's full 52-file vendored TypeScript mirror matches the canonical engine; app CI passed parity, type-check, the Memory V4 regression suite, and app build on the verified code checkpoint.
+- The current arm64 APK workflow was still running at the time of this update. No device-level performance, battery, or thermal claim is made.
+- Benchmark run [52454179359](https://github.com/dhanzwh/roleplay-memory-engine/actions/runs/52454179359) observed a 0.152 ms median for strict episode retrieval at 2,500 memories/250 episodes, but hosted-runner variance remains visible. Treat this as a promising measurement, not a stable percentage guarantee.
 
 - Updated RoleplAI's vendored episodicMemory.ts, lorebookSearch.demo.ts, and contextAssemblyRegression.test.ts from the canonical engine; the full 52-file TypeScript mirror now matches upstream.
 - Synced revision-scoped context consolidation lookup reuse and bounded detached episode retrieval.
