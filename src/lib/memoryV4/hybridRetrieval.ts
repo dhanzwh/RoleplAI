@@ -174,35 +174,52 @@ export function searchCatalogBM25F(
   const b = Math.min(1, Math.max(0, options.b ?? 0.75));
   const fw = { ...DEFAULT_FIELD_WEIGHTS, ...(options.fieldWeights ?? {}) };
   const fieldNames = [...new Set(docs.flatMap(d => Object.keys(d.fields)))];
-  const tokenFields = docs.map(d => Object.fromEntries(fieldNames.map(f => [f, terms(d.fields[f] ?? '').map(fold)])));
+  // Build term-frequency maps once. The array-based path rescanned every
+  // token list for each query term during document-frequency and score passes.
+  const fieldFrequencies: Map<string, Map<string, number>>[] = [];
+  const fieldLengths: Map<string, number>[] = [];
+  for (const doc of docs) {
+    const frequencies = new Map<string, Map<string, number>>();
+    const lengths = new Map<string, number>();
+    for (const field of fieldNames) {
+      const tokens = terms(doc.fields[field] ?? '').map(fold);
+      const counts = new Map<string, number>();
+      for (const token of tokens) counts.set(token, (counts.get(token) ?? 0) + 1);
+      frequencies.set(field, counts);
+      lengths.set(field, tokens.length);
+    }
+    fieldFrequencies.push(frequencies);
+    fieldLengths.push(lengths);
+  }
   const avgLen = new Map<string, number>();
-  for (const f of fieldNames) {
-    const total = tokenFields.reduce((sum, d) => sum + (d[f]?.length ?? 0), 0);
-    avgLen.set(f, total / Math.max(1, docs.length));
+  for (const field of fieldNames) {
+    let total = 0;
+    for (const lengths of fieldLengths) total += lengths.get(field) ?? 0;
+    avgLen.set(field, total / Math.max(1, docs.length));
   }
   const df = new Map<string, number>();
   for (const term of qTerms) {
     let n = 0;
-    for (const doc of tokenFields) {
-      if (fieldNames.some(f => (doc[f] ?? []).includes(term))) n++;
+    for (const document of fieldFrequencies) {
+      if (fieldNames.some(field => document.get(field)?.has(term))) n++;
     }
     df.set(term, n);
   }
   const scored: BM25FHit[] = [];
   for (let i = 0; i < docs.length; i++) {
     const d = docs[i];
-    const fieldTerms = tokenFields[i];
+    const fieldTerms = fieldFrequencies[i];
+    const lengths = fieldLengths[i];
     let score = 0;
     const matched = new Set<string>();
     const reasons: string[] = [];
     for (const term of qTerms) {
       let tfw = 0;
       for (const f of fieldNames) {
-        const arr = fieldTerms[f] ?? [];
-        const tf = arr.reduce((n, t) => n + (t === term ? 1 : 0), 0);
+        const tf = fieldTerms.get(f)?.get(term) ?? 0;
         if (!tf) continue;
         const avg = avgLen.get(f) || 1;
-        const normLen = 1 - b + b * (arr.length / avg);
+        const normLen = 1 - b + b * ((lengths.get(f) ?? 0) / avg);
         const weight = (fw as any)[f] ?? 0.5;
         tfw += weight * tf / Math.max(0.25, normLen);
         matched.add(f);
@@ -253,6 +270,7 @@ export function reciprocalRankFusion<T extends { id: string }>(
   k = 60,
 ): FusedRank<T>[] {
   const merged = new Map<string, FusedRank<T>>();
+  const bestRankById = new Map<string, number>(); // Tracks the earliest representation without allocating Object.values() for every duplicate.
   for (const stream of streams) {
     const weight = stream.weight ?? 1;
     const seen = new Set<string>();
@@ -267,13 +285,17 @@ export function reciprocalRankFusion<T extends { id: string }>(
           id: item.id, item, rrfScore: contribution,
           sources: [stream.name], ranks: { [stream.name]: rank },
         });
+        bestRankById.set(item.id, rank);
       } else {
-        const previousBest = Math.min(...Object.values(old.ranks));
+        const previousBest = bestRankById.get(item.id) ?? Infinity;
         old.rrfScore += contribution;
         old.sources.push(stream.name);
         old.ranks[stream.name] = rank;
         // Keep the item from its earliest-ranked representation.
-        if (rank < previousBest) old.item = item;
+        if (rank < previousBest) {
+          old.item = item;
+          bestRankById.set(item.id, rank);
+        }
       }
     });
   }
@@ -285,39 +307,44 @@ function normalizedPhrase(value: string): string { // Normalizes only a temporar
   return fold(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); // Folds case and punctuation so Indonesian/English names can be compared consistently.
 }
 
-/** Returns true only when a complete normalized phrase occurs in candidate text. */
-function containsPhrase(text: string, phrase: string): boolean { // Checks whole phrases so a short name does not match inside an unrelated longer word.
-  const haystack = ` ${normalizedPhrase(text)} `; // Adds boundary spaces around the normalized candidate text.
-  const needle = normalizedPhrase(phrase); // Normalizes the name or phrase being checked.
-  return needle.length > 1 && haystack.includes(` ${needle} `); // Accepts only a complete phrase with word boundaries on both sides.
+/** Returns true only when a complete normalized phrase occurs in pre-normalized candidate text. */
+function containsNormalizedPhrase(normalizedText: string, phrase: string): boolean {
+  const needle = normalizedPhrase(phrase);
+  return needle.length > 1 && (` ${normalizedText} `).includes(` ${needle} `);
+}
+
+interface RankFeatureContext {
+  entityCandidates: string[];
+  graphCandidates: string[];
+  queryPhrases: string[];
+}
+
+/** Builds candidate-independent evidence once per query, not once per reranked hit. */
+function createRankFeatureContext(query: string, entities: BM25FHit[], graphHits: GraphSearchHit[], catalog: LorebookCatalog | undefined): RankFeatureContext {
+  const characterMap = new Map((catalog?.characters ?? []).map(character => [character.id, character]));
+  const assetMap = new Map((catalog?.assets ?? []).map(asset => [asset.id, asset]));
+  const entityCandidates = entities.slice(0, 10).flatMap(entity => {
+    if (entity.kind === 'character') {
+      const character = characterMap.get(entity.id);
+      return [entity.name, ...(character?.aliases ?? [])];
+    }
+    const asset = assetMap.get(entity.id);
+    return [entity.name, asset?.normalizedName ?? '', asset?.ownerName ?? '', asset?.locationName ?? '', ...(asset?.operators ?? [])];
+  }).filter(Boolean);
+  return {
+    entityCandidates,
+    graphCandidates: graphHits.slice(0, 12).map(result => result.label).filter(Boolean),
+    queryPhrases: [query, ...query.split(/[.!?;\\n]+/u)].map(normalizedPhrase).filter(value => value.length >= 4),
+  };
 }
 
 /** Builds the evidence vector used by both the baseline ranker and LambdaMART. */
-function makeRankFeatures(
-  hit: SearchHit,
-  rrfScore: number,
-  query: string,
-  chunkText: string,
-  entities: BM25FHit[],
-  graphHits: GraphSearchHit[],
-  catalog: LorebookCatalog | undefined,
-  chunkKind?: string,
-): RankFeatureVector {
-  const characterMap = new Map((catalog?.characters ?? []).map(character => [character.id, character])); // Indexes parsed character records so aliases can be checked without reparsing the lorebook.
-  const assetMap = new Map((catalog?.assets ?? []).map(asset => [asset.id, asset])); // Indexes structured assets so owner, location, and operator mentions can contribute evidence.
-  const entityCandidates = entities.slice(0, 10).flatMap(entity => { // Limits feature extraction to the strongest BM25F entity candidates for predictable runtime cost.
-    if (entity.kind === 'character') { // Uses character names and explicitly recorded aliases for character entities.
-      const character = characterMap.get(entity.id); // Retrieves the canonical character record by stable ID.
-      return [entity.name, ...(character?.aliases ?? [])]; // Returns the canonical name plus aliases already present in the catalogue.
-    } // Ends the character-specific entity branch.
-    const asset = assetMap.get(entity.id); // Retrieves the canonical asset record by stable ID.
-    return [entity.name, asset?.normalizedName ?? '', asset?.ownerName ?? '', asset?.locationName ?? '', ...(asset?.operators ?? [])]; // Includes asset identity context without merging same-model assets.
-  }).filter(Boolean); // Removes empty names before phrase matching.
-  const graphCandidates = graphHits.slice(0, 12).map(result => result.label).filter(Boolean); // Keeps graph labels from the strongest related nodes and facts.
-  const entityMentions = entityCandidates.filter(name => containsPhrase(chunkText, name)); // Counts structured entity names explicitly present in this candidate chunk.
-  const graphMentions = graphCandidates.filter(label => containsPhrase(chunkText, label)); // Counts graph result labels explicitly present in this candidate chunk.
-  const queryPhrases = [query, ...query.split(/[.!?;\n]+/u)].map(normalizedPhrase).filter(value => value.length >= 4); // Extracts full-query and sentence phrases for direct-phrase evidence.
-  const exactQueryPhrase = queryPhrases.some(phrase => containsPhrase(chunkText, phrase)); // Marks a direct phrase match without assuming semantic similarity.
+function makeRankFeatures(hit: SearchHit, rrfScore: number, chunkText: string, context: RankFeatureContext, chunkKind?: string): RankFeatureVector {
+  // Normalize each candidate only once, then reuse it for all phrase evidence.
+  const normalizedChunkText = normalizedPhrase(chunkText);
+  const entityMentions = context.entityCandidates.filter(name => containsNormalizedPhrase(normalizedChunkText, name));
+  const graphMentions = context.graphCandidates.filter(label => containsNormalizedPhrase(normalizedChunkText, label));
+  const exactQueryPhrase = context.queryPhrases.some(phrase => containsNormalizedPhrase(normalizedChunkText, phrase));
   const kindPrior = chunkKind === 'pinned' ? 1 : chunkKind === 'summary' ? 0.65 : chunkKind === 'entry' ? 0.55 : 0.5; // Uses a mild prior for known chunk kinds and a neutral value for unknown kinds.
   return { // Returns one complete, normalized feature vector for ranking and later supervised training.
     rrf: clamp01(rrfScore), // Measures agreement from independent retrieval streams after per-query normalization.
@@ -332,8 +359,8 @@ function makeRankFeatures(
     recency: clamp01(hit.features.rec), // Keeps a small recency signal for otherwise similar memories.
     futurePenalty: clamp01(hit.features.future), // Marks events after the current story time so the signed weight can demote them.
     facetAgreement: clamp01(Math.max(0, (hit.fusion?.sources.length ?? 1) - 1) / 3), // Rewards support from multiple independent action/dialogue/search streams.
-    structuredEntity: clamp01(entityCandidates.length ? entityMentions.length / Math.min(4, entityCandidates.length) : 0), // Measures explicit mentions of BM25F-resolved characters and assets.
-    graphEvidence: clamp01(graphCandidates.length ? graphMentions.length / Math.min(4, graphCandidates.length) : 0), // Measures explicit mentions of graph results without granting any new permissions.
+    structuredEntity: clamp01(context.entityCandidates.length ? entityMentions.length / Math.min(4, context.entityCandidates.length) : 0), // Measures explicit mentions of BM25F-resolved characters and assets.
+    graphEvidence: clamp01(context.graphCandidates.length ? graphMentions.length / Math.min(4, context.graphCandidates.length) : 0), // Measures explicit mentions of graph results without granting any new permissions.
     freshness: clamp01(1 - hit.features.cont), // Reduces repeated use of a memory that already appeared recently.
     kindPrior: kindPrior, // Applies only a mild content-kind prior and stays neutral for unknown chunk kinds.
     exactQueryPhrase: exactQueryPhrase ? 1 : 0, // Records whether a complete query phrase occurs in the chunk text.
@@ -409,6 +436,7 @@ export function searchRoleplayHybrid(
   const rerankPool = Math.max(limit, options.rerankPool ?? limit * 2); // Keeps a wider candidate pool for reranking without forcing every result into expensive feature extraction.
   const fused = reciprocalRankFusion(streams, options.rrfK ?? 60).slice(0, rerankPool); // Fuses independent streams, then retains the best candidates for the second stage.
   const normalizedRrf = normalizeScores(fused.map(row => row.rrfScore)); // Converts RRF to a per-query zero-to-one feature for consistent model input.
+  const rankFeatureContext = createRankFeatureContext(structuredQuery, entities, graph, catalog); // Builds aliases, graph labels, and query phrases once for the rerank batch.
   const mode = options.rankerMode ?? 'heuristic'; // Uses the ready-to-run baseline unless the app explicitly selects another method.
   if (mode === 'lambdamart' && !options.rankerModel) throw new Error('rankerMode="lambdamart" requires a validated rankerModel; train one offline or use rankerMode="heuristic".'); // Refuses to imply a trained model exists when the caller has not supplied one.
   if (mode === 'lambdamart' && options.rankerModel) validateLambdaMARTModel(options.rankerModel); // Validates the supplied model once per search before any candidate is scored.
@@ -419,7 +447,7 @@ export function searchRoleplayHybrid(
       fusion: { rrfScore: row.rrfScore, sources: row.sources.slice(), ranks: { ...row.ranks } }, // Keeps stream provenance for debugging and training analysis.
     }; // Ends the base SearchHit object.
     const chunk = engine.getChunk(row.id); // Reads the indexed chunk only after the earlier candidate permission filter has allowed it.
-    const features = makeRankFeatures(baseHit, normalizedRrf[index] ?? 0, structuredQuery, chunk?.text ?? '', entities, graph, catalog, chunk?.kind); // Builds auditable ranking features from this permitted chunk and its retrieval evidence.
+    const features = makeRankFeatures(baseHit, normalizedRrf[index] ?? 0, chunk?.text ?? '', rankFeatureContext, chunk?.kind); // Reuses query-level evidence and normalizes this permitted chunk once.
     const rankScore = mode === 'rrf' // Preserves the original fusion order when the caller explicitly disables second-stage scoring.
       ? row.rrfScore // Uses the original reciprocal-rank-fusion score in RRF-only mode.
       : mode === 'lambdamart' // Checks whether the app supplied an offline-trained learning-to-rank model.
