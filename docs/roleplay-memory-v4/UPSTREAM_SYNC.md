@@ -77,3 +77,13 @@ The host integration test `src/lib/memoryV4Integration.test.ts` covers:
 - Batch edits where one record changes and another remains unchanged.
 - Source deletion, persisted sidecar cleanup, and restart restoration.
 
+
+## Verified app integration checkpoint
+
+- Host adapter lifecycle fix commit: `cfcfee6fbe0f87401eb55ed0da2eb03a57671c09`.
+- Host test addition: `603403ac8c6b14c3c5de2089e2f05220b8f4501c`.
+- Test command inclusion: `78d926d61e08e68141aaa8f55b54d836b7b05f64`.
+- CI run [52448713983](https://github.com/dhanzwh/RoleplAI/actions/runs/52448713983) completed successfully on the code/test commit: type-check, all 16 test cases, and app build passed.
+- The 16 cases consist of the 13 deterministic vendored test programs plus three host-side semantic-sidecar lifecycle tests.
+- A later documentation-only app commit `4d50c23f9e0e0751981e0fb2b7cbac28a961eecb` started a fresh CI run `52448793097`; at this checkpoint it had passed type-check and was still executing tests.
+- Android packaging for the adapter code change was running under [52448713956](https://github.com/dhanzwh/RoleplAI/actions/runs/52448713956). Do not call an APK build successful until this run reports success.
