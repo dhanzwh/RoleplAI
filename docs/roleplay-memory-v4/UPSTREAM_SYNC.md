@@ -53,11 +53,11 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 
 ## Final verified synchronization checkpoint
 
-- Canonical engine implementation checkpoint synchronized: `772fec2b361ad579168b7b2b451bd1fc766326dc`; current canonical engine `main` after documentation-only commits: `d5df15bc4626668bcc1787eff320d7e1551f4777`.
-- Current RoleplAI `main`: `e15418fc77140f2fb4324a5409326a14bda27456`; implementation sync checkpoint: `666a47b3f4eaa52927920918eea7ec346aeb648a`.
-- Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only package-level `index.ts` is intentionally excluded.
-- Latest app CI [52454865494](https://github.com/dhanzwh/RoleplAI/actions/runs/52454865494) passed live upstream parity, type-check, all 17 Memory V4 test cases, and the production web build on the current app `main`.
-- Android APK [52454865468](https://github.com/dhanzwh/RoleplAI/actions/runs/52454865468) completed successfully and uploaded `RoleplAI-Android-arm64` artifact ID `18116523453` (49,047,462 bytes) on the current app `main`. The synchronized implementation checkpoint also produced a successful APK artifact in run [52454713347](https://github.com/dhanzwh/RoleplAI/actions/runs/52454713347).
+- Canonical engine implementation checkpoint synchronized: `772fec2b361ad579168b7b2b451bd1fc766326dc`; current canonical engine `main` after documentation-only commits: `9477b82a86c0412856542d253f38e04e79493389`.
+- Current RoleplAI `main`: `9db2c4aba59d37c500e49a1345804f3f1a9df4a9`; implementation sync checkpoint: `666a47b3f4eaa52927920918eea7ec346aeb648a`.
+- Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only the package-level `index.ts` barrel is intentionally excluded.
+- Latest app CI [52455325308](https://github.com/dhanzwh/RoleplAI/actions/runs/52455325308) passed live upstream parity, type-check, all 17 Memory V4 test cases, and the production web build.
+- Latest Android APK [52455325273](https://github.com/dhanzwh/RoleplAI/actions/runs/52455325273) completed successfully and uploaded `RoleplAI-Android-arm64` artifact ID `18117236598` (49,047,465 bytes) on current app `main`.
 - No user data or model weights were included. Snapshot schema remains v6.
 
 ## Benchmark evidence and limitations
