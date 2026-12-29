@@ -89,3 +89,10 @@ The host integration test `src/lib/memoryV4Integration.test.ts` covers:
 - The 16 cases consist of the 13 deterministic vendored test programs plus three host-side semantic-sidecar lifecycle tests.
 - A later documentation-only app commit `4d50c23f9e0e0751981e0fb2b7cbac28a961eecb` started a fresh CI run `52448793097`; at this checkpoint it had passed type-check and was still executing tests.
 - Android packaging for the adapter code change was running under [52448713956](https://github.com/dhanzwh/RoleplAI/actions/runs/52448713956). Do not call an APK build successful until this run reports success.
+
+## Latest verified CI and Android checkpoint
+
+- The source parity checker passed against the live canonical engine checkout on commit `e1985af3bdbe1d8be3dce86a98181d85e2eb534f`.
+- App CI run [52449105892](https://github.com/dhanzwh/RoleplAI/actions/runs/52449105892) completed successfully: upstream parity, TypeScript type-check, all 16 regression cases, and app build passed.
+- Android APK run [52448713956](https://github.com/dhanzwh/RoleplAI/actions/runs/52448713956) completed successfully for the semantic-sidecar adapter code. Gradle built and uploaded the `RoleplAI-Android-arm64` artifact (49,047,216 bytes).
+- The current app `main` head after documentation-only commits is `224fd4445d7abfeb1f59b34c49bf13ff6672fec2`; its fresh CI run `52449127930` and Android run `52449127907` were still running at the last check. Refresh them before claiming the latest head is green.
