@@ -342,8 +342,9 @@ export class RoleplayMemoryEngine { // Coordinates source memories, episodic mem
   endNpcRelationship(edgeId:string,effectiveAt:number,source:string) { return this.social.endRelation(edgeId,effectiveAt,source); }
   syncWorldPlacesFromGeography() {
     const synced: string[] = [];
-    for (const location of this.geography.toJSON().locations) {
-      if (this.worldState.getEntity(location.id)) continue;
+    this.geography.forEachLocation(locationId => {
+      if (this.worldState.hasEntity(locationId)) return;
+      const location = this.geography.getLocation(locationId)!;
       this.worldState.registerEntity({
         id:location.id,
         kind:'place',
@@ -356,7 +357,7 @@ export class RoleplayMemoryEngine { // Coordinates source memories, episodic mem
         reviewStatus:'accepted',
       });
       synced.push(location.id);
-    }
+    });
     return synced;
   }
     registerWorldEntity(input: WorldEntityInput) { return this.worldState.registerEntity(input); }
