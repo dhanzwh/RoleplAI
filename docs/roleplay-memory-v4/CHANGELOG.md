@@ -4,6 +4,7 @@
 - Synced the deterministic multi-scale context benchmark and exposed it through `npm run benchmark:memory-v4` plus a manual GitHub Actions workflow.
 - Added an app-side Memory V4 regression-test command and made CI execute the deterministic suite. The real-corpus test remains excluded because it requires a private user-supplied lorebook.
 - Preserved the app-only host adapter, Express API routes, immutable lorebook storage, persisted snapshot schema v6, and v1-v5 restore compatibility.
+- Fixed the canonical Indonesian multiword address parser and refreshed the two historical tests that still expected snapshot schema v3; both fixes were synchronized back into the vendored app copy.
 - No campaign data, model weights, runtime dependencies, or snapshot migrations were added.
 
 # v4.9 — Campaign Genre, Purpose & Presentation Recognition
