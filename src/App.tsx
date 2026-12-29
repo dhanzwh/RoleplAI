@@ -12,7 +12,7 @@ try {
   console.warn("localforage config note:", e);
 }
 
-import { Settings, Plus, MessageSquare, Upload, Download, Menu, X, Send, User, Bot, Save, Trash2, Edit2, Edit3, BookOpen, Check, RefreshCw, Copy, Volume2, Square, Loader2, FileText, ArrowUp, ArrowDown, Brain, ChevronDown, ChevronUp, BarChart3, Info, Activity, Image as ImageIcon, Sliders, Eye, EyeOff, Sparkles, Search, AlertTriangle, Clock, Layers, AlertCircle, Zap, ShieldAlert } from "lucide-react";
+import { Settings, Plus, MessageSquare, Upload, Download, Menu, X, Send, User, Bot, Save, Trash2, Edit2, Edit3, BookOpen, Check, RefreshCw, Copy, Volume2, Square, Loader2, FileText, ArrowUp, ArrowDown, Brain, ChevronDown, ChevronUp, BarChart3, Info, Activity, Image as ImageIcon, Sliders, Eye, EyeOff, Sparkles, Search, AlertTriangle, Clock, Layers, AlertCircle, Zap, ShieldAlert, Globe2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { extractTavernCharacter } from "./lib/png-parser";
 import { generateChatResponseStream, ChatMessage, GeminiSettings, generateTTS, playPCMBase64, PlayingAudio, notifyIncrementalSummary, removeSummaryChunkApi, computeContextMessageCount, detectAndFetchSceneBackground } from "./lib/gemini";
@@ -25,6 +25,7 @@ import { lorebookMemoryEngine, initPersistentVectorStore } from "./lib/lorebookM
 
 // Lazy-load SettingsModal and heavy memory engine components so startup doesn't stall
 const SettingsModal = lazy(() => import("./components/SettingsModal").then(m => ({ default: m.SettingsModal })));
+const CampaignAtlas = lazy(() => import("./components/CampaignAtlas").then(m => ({ default: m.CampaignAtlas })));
 import { 
   exportSettingsFile, 
   exportStatsFile, 
@@ -927,6 +928,7 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [activeSettingsTab, setActiveSettingsTab] = useState<"model" | "params" | "tts" | "appearance" | "prompt" | "sync" | "safety">("model");
   const [isLorebookOpen, setIsLorebookOpen] = useState(false);
+  const [isCampaignAtlasOpen, setIsCampaignAtlasOpen] = useState(false);
   const [isMemoryTesterOpen, setIsMemoryTesterOpen] = useState(false);
   const [testerQuery, setTesterQuery] = useState("");
   const [inspectionResult, setInspectionResult] = useState<any>(null);
@@ -4696,6 +4698,16 @@ ${charData.mes_example || ''}`;
                   <div className="flex items-center gap-1 border-l border-[#38222d]/70 pl-2 ml-0.5">
                     <button
                       type="button"
+                      onClick={() => setIsCampaignAtlasOpen(true)}
+                      className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium text-pink-200 hover:text-white hover:bg-[#38222d] border border-pink-500/30 bg-pink-500/10 transition-all cursor-pointer shadow-sm active:scale-95"
+                      title="Inspect campaign characters, relationships, world state, and memories"
+                    >
+                      <Globe2 size={12} className="text-pink-300 shrink-0" />
+                      <span className="hidden sm:inline">Atlas</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setIsLorebookOpen(true)}
                       className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium text-pink-300 hover:text-white hover:bg-[#38222d] border border-pink-500/25 bg-pink-500/5 transition-all cursor-pointer shadow-sm active:scale-95"
                       title="Lihat & Kelola Memory / Lorebook"
@@ -4802,6 +4814,17 @@ ${charData.mes_example || ''}`;
             onClearSceneBg={handleClearSceneBg}
             onRefreshSceneBg={handleRefreshSceneBg}
             onShowToast={(message, type) => setToast({ message, type: type || "success" })}
+          />
+        </Suspense>
+      )}
+
+      {isCampaignAtlasOpen && activeSession && (
+        <Suspense fallback={null}>
+          <CampaignAtlas
+            open={isCampaignAtlasOpen}
+            sessionId={activeSession.id}
+            sessionName={activeSession.name}
+            onClose={() => setIsCampaignAtlasOpen(false)}
           />
         </Suspense>
       )}
