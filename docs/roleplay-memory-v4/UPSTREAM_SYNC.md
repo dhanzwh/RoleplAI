@@ -64,3 +64,16 @@ The manual [Memory V4 Performance workflow](https://github.com/dhanzwh/RoleplAI/
 4. Run type-check, deterministic Memory V4 tests, app build, and Android packaging CI when relevant.
 5. Update this file and the Memory V4 changelog with the exact upstream commit SHA and test result.
 6. Keep private lorebooks, session snapshots, chat histories, credentials, and semantic-model weights out of Git.
+
+
+## Host semantic-sidecar lifecycle audit
+
+Source replacement/removal is authoritative in `RoleplayMemoryEngine`. The host adapter now uses each ingestion result's exact `added`, `updated`, and `removed` record IDs to invalidate any matching semantic vectors. It does not rely only on `sourceRevision`, because a message can change while a caller accidentally reuses the same revision token and the stable parser segment ID.
+
+After invalidation, the adapter atomically rewrites the session's `.semantic.rpmi` sidecar, or deletes it when no vectors remain. This is applied to single-message ingestion, batch ingestion, immutable lorebook refresh, and source deletion. An unchanged record retains its existing vector; unrelated records in the same sidecar remain untouched. BM25F remains the fallback whenever there is no usable semantic index/bridge.
+
+The host integration test `src/lib/memoryV4Integration.test.ts` covers:
+- Same-length text edits that retain both the record ID and the host revision token.
+- Batch edits where one record changes and another remains unchanged.
+- Source deletion, persisted sidecar cleanup, and restart restoration.
+
