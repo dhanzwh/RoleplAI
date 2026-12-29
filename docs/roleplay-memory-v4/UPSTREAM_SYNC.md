@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream commit: `ed406105c60716d0a0336b9565af662d36d3f020`
+- Synced upstream commit: `20b103c47161bab5bf1a3c07e8adb3921cd3e6cb`
 - Sync date: 2026-12-29
 - Host adapter: `src/lib/memoryV4Integration.ts`
 - Vendored engine: `src/lib/memoryV4/`
@@ -23,7 +23,7 @@ The following files were copied from the canonical engine without app-specific e
 - `socialRelations.ts` (follow-up canonical fix for Indonesian whitespace tokenization)
 - `episodicGeography.test.ts` and `narrativeVoice.test.ts` (updated schema-v6 regression assertions)
 
-The final parity check confirms all 51 vendored engine files are byte-identical to their matching canonical upstream files. The implementation changes reduce repeated token scans, rank-object enumeration, geography snapshots, entity collection creation, world-fact rescans, and fix multiword Indonesian address-term parsing. Ranking formulas, permission gates, source provenance, ordering, and context policy remain unchanged.
+The final parity check against upstream commit `20b103c47161bab5bf1a3c07e8adb3921cd3e6cb` confirms all 51 vendored engine files are byte-identical to their matching canonical upstream files. The implementation changes reduce repeated token scans, rank-object enumeration, geography snapshots, entity collection creation, world-fact rescans, and fix multiword Indonesian address-term parsing. Ranking formulas, permission gates, source provenance, ordering, and context policy remain unchanged.
 
 ## App-specific code intentionally kept separate
 
