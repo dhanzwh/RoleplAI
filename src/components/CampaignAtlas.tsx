@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -15,6 +15,7 @@ import {
   Sparkles,
   Users,
   X,
+  type LucideIcon,
 } from "lucide-react";
 
 type AtlasTab = "overview" | "characters" | "relationships" | "world" | "memories";
@@ -49,7 +50,7 @@ const EMPTY_DATA: AtlasData = {
   evolutions: [],
 };
 
-const TABS: Array<{ id: AtlasTab; label: string; icon: typeof Globe2 }> = [
+const TABS: Array<{ id: AtlasTab; label: string; icon: LucideIcon }> = [
   { id: "overview", label: "Overview", icon: Layers3 },
   { id: "characters", label: "Characters", icon: Users },
   { id: "relationships", label: "Relationships", icon: Network },
@@ -140,7 +141,7 @@ function TagList({ values }: { values: unknown }) {
   );
 }
 
-function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={"rounded-xl border border-[#49303d] bg-[#21131b] p-3.5 " + className}>{children}</section>;
 }
 
