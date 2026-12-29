@@ -1,3 +1,11 @@
+# Performance sync — upstream engine commit `ed406105c60716d0a0336b9565af662d36d3f020`
+
+- Synced the current upstream geography iteration, hybrid BM25F/RRF ranking, roleplay memory orchestration, and temporal world-state implementations into the app's vendored `src/lib/memoryV4/` modules.
+- Synced the deterministic multi-scale context benchmark and exposed it through `npm run benchmark:memory-v4` plus a manual GitHub Actions workflow.
+- Added an app-side Memory V4 regression-test command and made CI execute the deterministic suite. The real-corpus test remains excluded because it requires a private user-supplied lorebook.
+- Preserved the app-only host adapter, Express API routes, immutable lorebook storage, persisted snapshot schema v6, and v1-v5 restore compatibility.
+- No campaign data, model weights, runtime dependencies, or snapshot migrations were added.
+
 # v4.9 — Campaign Genre, Purpose & Presentation Recognition
 
 - Vendored canonical roleplayMode.ts and v4.9 roleplayMemoryEngine.ts byte-for-byte from the engine repository.
