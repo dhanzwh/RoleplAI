@@ -51,6 +51,15 @@ npm run benchmark:memory-v4
 
 The engine's performance workflow records Node 22 hosted-runner timings and uploads a report artifact. Measurements are diagnostic only, and runner variance has been observed. They do not establish Android latency, battery, or thermal improvements.
 
+## Final verified synchronization checkpoint
+
+- Canonical engine `main`: `589fb7acbaade0973a00502268e1deb8506a2360`.
+- RoleplAI `main`: `33f96aa514818689973316cded101bc39cab7b42`.
+- Parity check: 52 of 52 vendored TypeScript implementation/test files match the canonical root-level files. Only the package-level `index.ts` barrel is intentionally excluded.
+- App CI [52453633045](https://github.com/dhanzwh/RoleplAI/actions/runs/52453633045) passed parity, type-check, all 17 app test cases, and the production web build.
+- Android APK [52453632931](https://github.com/dhanzwh/RoleplAI/actions/runs/52453632931) passed and uploaded artifact `RoleplAI-Android-arm64` (artifact ID `18117165594`, 49,047,378 bytes).
+- No user data or model weights were included. Snapshot schema remains v6.
+
 ## Benchmark evidence and limitations
 
 - Engine CI run [52453176640](https://github.com/dhanzwh/roleplay-memory-engine/actions/runs/52453176640) passed type-check, build, and the current regression suites on the synchronized implementation.
