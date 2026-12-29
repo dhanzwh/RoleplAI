@@ -1,0 +1,64 @@
+# Memory V4 upstream synchronization
+
+## Source of truth
+
+- Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
+- Canonical branch: `main`
+- Synced upstream commit: `ed406105c60716d0a0336b9565af662d36d3f020`
+- Sync date: 2026-12-29
+- Host adapter: `src/lib/memoryV4Integration.ts`
+- Vendored engine: `src/lib/memoryV4/`
+
+RoleplAI vendors TypeScript source because its server and host adapter import engine modules by relative path. Do not replace this arrangement with a second runtime copy or an unpinned package install without a separate migration plan.
+
+## Files synchronized in this update
+
+The following files were copied from the canonical engine without app-specific edits:
+
+- `geographicIdentity.ts`
+- `hybridRetrieval.ts`
+- `roleplayMemoryEngine.ts`
+- `temporalWorldState.ts`
+- `lorebookSearch.demo.ts`
+
+The app already had the other 46 of its 51 vendored engine files byte-identical to upstream at the start of this sync. The implementation changes reduce repeated token scans, rank-object enumeration, geography snapshots, entity collection creation, and world-fact rescans. Ranking formulas, permission gates, source provenance, ordering, and context policy remain unchanged.
+
+## App-specific code intentionally kept separate
+
+Do not overwrite these host-owned integration layers during a source sync:
+
+- `src/lib/memoryV4Integration.ts`: filesystem persistence, snapshot validation/migration, backups, read-only lorebook import, Android semantic bridge, and host adapter.
+- `server.ts`: Express session, memory, knowledge, world-state, and roleplay-mode API routes.
+- `src/lib/lorebookMemoryEngine.ts`: legacy memory path retained for reversible fallback.
+- `android/` and `android-app/`: native runtime and optional on-device semantic bridge.
+
+This update does not change snapshot schema v6, v1-v5 restore support, app session formats, or prompt-source selection.
+
+## Verification
+
+Run:
+
+```bash
+npm run lint
+npm run test:memory-v4
+npm run build
+```
+
+The CI suite executes the same deterministic Memory V4 tests. It intentionally excludes `roleplaySearch.realCorpus.test.ts`, which requires a private, user-supplied lorebook and must never be run against a fabricated or committed personal corpus.
+
+Run the informational benchmark with:
+
+```bash
+npm run benchmark:memory-v4
+```
+
+The manual [Memory V4 Performance workflow](https://github.com/dhanzwh/RoleplAI/actions/workflows/memory-v4-performance.yml) runs the same harness on Node.js 22. Timings are diagnostic only; there are no wall-clock CI pass/fail thresholds. No Android device latency, battery, or thermal claim follows from a desktop benchmark.
+
+## Future synchronization procedure
+
+1. Refresh the canonical engine's latest `main` commit and CI result.
+2. Compare the files under `src/lib/memoryV4/` with the upstream source tree; do not assume all app-side differences are obsolete.
+3. Copy only canonical engine modules. Preserve and document host-only adapters and any intentional app patches.
+4. Run type-check, deterministic Memory V4 tests, app build, and Android packaging CI when relevant.
+5. Update this file and the Memory V4 changelog with the exact upstream commit SHA and test result.
+6. Keep private lorebooks, session snapshots, chat histories, credentials, and semantic-model weights out of Git.
