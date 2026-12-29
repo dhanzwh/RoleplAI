@@ -13,7 +13,7 @@ function listTypeScriptFiles(directory) {
     .sort();
 }
 
-const upstreamFiles = listTypeScriptFiles(upstreamRoot);
+const upstreamFiles = listTypeScriptFiles(upstreamRoot).filter((name) => name !== "index.ts"); // The engine package barrel is not vendored because RoleplAI imports explicit modules directly.
 const vendoredFiles = listTypeScriptFiles(vendoredRoot);
 const upstreamSet = new Set(upstreamFiles);
 const vendoredSet = new Set(vendoredFiles);
