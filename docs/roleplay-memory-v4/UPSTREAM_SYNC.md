@@ -72,6 +72,8 @@ Source replacement/removal is authoritative in `RoleplayMemoryEngine`. The host 
 
 After invalidation, the adapter atomically rewrites the session's `.semantic.rpmi` sidecar, or deletes it when no vectors remain. This is applied to single-message ingestion, batch ingestion, immutable lorebook refresh, and source deletion. An unchanged record retains its existing vector; unrelated records in the same sidecar remain untouched. BM25F remains the fallback whenever there is no usable semantic index/bridge.
 
+App CI now checks the vendored source against the canonical engine's live `main` on every push and pull request using `scripts/check-memory-v4-upstream-sync.mjs`. Run `npm run check:memory-v4-sync` locally when the engine repository is checked out beside RoleplAI, or pass an explicit upstream directory to the script. This turns an overlooked engine release into an explicit CI failure.
+
 The host integration test `src/lib/memoryV4Integration.test.ts` covers:
 - Same-length text edits that retain both the record ID and the host revision token.
 - Batch edits where one record changes and another remains unchanged.
