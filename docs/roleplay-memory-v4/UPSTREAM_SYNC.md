@@ -53,11 +53,11 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 
 ## Final verified synchronization checkpoint
 
-- Canonical engine `main`: `772fec2b361ad579168b7b2b451bd1fc766326dc`.
-- RoleplAI `main` at the verified code checkpoint: `666a47b3f4eaa52927920918eea7ec346aeb648a`.
-- Parity check: 52 of 52 vendored TypeScript implementation/test files match the canonical root-level files. Only the package-level `index.ts` barrel is intentionally excluded.
-- App CI [52454713370](https://github.com/dhanzwh/RoleplAI/actions/runs/52454713370) passed canonical parity, type-check, all app Memory V4 tests including the same-ID episode replacement regression, and production web build.
-- Android APK workflow [52454713347](https://github.com/dhanzwh/RoleplAI/actions/runs/52454713347) was still building at the last status check; do not claim an APK artifact until this run succeeds.
+- Canonical engine implementation checkpoint synchronized: `772fec2b361ad579168b7b2b451bd1fc766326dc`; current canonical engine `main` after documentation-only commits: `d5df15bc4626668bcc1787eff320d7e1551f4777`.
+- Current RoleplAI `main`: `e15418fc77140f2fb4324a5409326a14bda27456`; implementation sync checkpoint: `666a47b3f4eaa52927920918eea7ec346aeb648a`.
+- Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only package-level `index.ts` is intentionally excluded.
+- Latest app CI [52454865494](https://github.com/dhanzwh/RoleplAI/actions/runs/52454865494) passed live upstream parity, type-check, all 17 Memory V4 test cases, and the production web build on the current app `main`.
+- Android APK [52454865468](https://github.com/dhanzwh/RoleplAI/actions/runs/52454865468) completed successfully and uploaded `RoleplAI-Android-arm64` artifact ID `18116523453` (49,047,462 bytes) on the current app `main`. The synchronized implementation checkpoint also produced a successful APK artifact in run [52454713347](https://github.com/dhanzwh/RoleplAI/actions/runs/52454713347).
 - No user data or model weights were included. Snapshot schema remains v6.
 
 ## Benchmark evidence and limitations
