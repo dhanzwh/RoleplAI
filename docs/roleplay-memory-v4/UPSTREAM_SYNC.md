@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream checkpoint: `2bb98f1f2de2ebd490c1d3dd1ec13e128d57d527`
+- Synced upstream checkpoint: `9e450a8ac93a52e385e39ffec57b490987cc326d`
 - Sync date: 2026-12-29
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
@@ -60,9 +60,9 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 ## Final verified synchronization checkpoint
 
 - Canonical engine implementation checkpoint synchronized: `772fec2b361ad579168b7b2b451bd1fc766326dc`; current canonical engine `main` after documentation-only commits: `9477b82a86c0412856542d253f38e04e79493389`.
-- Current RoleplAI `main`: `89cc328632d01d9969c6fbaf7e5697097eba8f3a`; implementation sync checkpoint: `82122231e073ead6dbe0869184e5a94013892cee`.
+- Current RoleplAI `main`: `6faa08a623e8ac6f2e021a88f8ed136d0e3d5cc4`; implementation sync checkpoint: `82122231e073ead6dbe0869184e5a94013892cee`.
 - Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only the package-level `index.ts` barrel is intentionally excluded.
-- Latest app CI [52757662497](https://github.com/dhanzwh/RoleplAI/actions/runs/52757662497) passed live upstream parity, type-check, deterministic Memory V4 regression tests, and the production web build.
+- Latest app CI [52758474991](https://github.com/dhanzwh/RoleplAI/actions/runs/52758474991) passed live upstream parity, type-check, deterministic Memory V4 regression tests, and the production web build.
 - Latest Android APK [52455325273](https://github.com/dhanzwh/RoleplAI/actions/runs/52455325273) completed successfully and uploaded `RoleplAI-Android-arm64` artifact ID `18117236598` (49,047,465 bytes) on current app `main`.
 - No user data or model weights were included. Snapshot schema remains v6.
 
