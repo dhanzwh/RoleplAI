@@ -60,10 +60,10 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 ## Final verified synchronization checkpoint
 
 - Canonical engine implementation checkpoint synchronized: `94a892196c549e80ac0862df78f8a43cf45bae74`.
-- Current RoleplAI code sync checkpoint: `15b034b4065991a35e235359cec5cac528dca901`.
+- Current RoleplAI code sync checkpoint: `ceedec1b681468e9dd7dd338854e120ff525f1ee`.
 - Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only the package-level `index.ts` barrel is intentionally excluded.
-- Latest app CI [52760363392](https://github.com/dhanzwh/RoleplAI/actions/runs/52760363392) passed live upstream parity, type-check, deterministic Memory V4 regression tests, and the production web build.
-- Android APK workflow [52760363449](https://github.com/dhanzwh/RoleplAI/actions/runs/52760363449) is building the catalog-addressing sync; verify its final artifact before claiming a new APK build.
+- Latest app CI [52760702919](https://github.com/dhanzwh/RoleplAI/actions/runs/52760702919) is verifying the final scene-triggered address rule and catalog metadata.
+- Android APK workflow [52760702824](https://github.com/dhanzwh/RoleplAI/actions/runs/52760702824) is building the final scene-triggered address rule; verify its final artifact before claiming a new APK build.
 - No user data or model weights were included. Snapshot schema remains v6.
 
 ## Benchmark evidence and limitations
