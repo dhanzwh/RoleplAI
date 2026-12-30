@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream checkpoint: `b4830ebfb7b5791c2b070715b30b8a930ba2b326`
+- Synced upstream checkpoint: `2bb98f1f2de2ebd490c1d3dd1ec13e128d57d527`
 - Sync date: 2026-12-29
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
@@ -20,7 +20,7 @@ The most recent implementation changes include:
 - `incrementalMemoryIndex.ts`: maintains a derived `sourceId → memory IDs` reverse lookup so source-scoped list/replacement/removal visits only the owning bucket. Source ownership moves and snapshot restoration rebuild the lookup correctly.
 - `roleplayMemoryEngine.ts`: uses the reverse source lookup for source-scoped listing and removal.
 - `episodicMemory.ts`: maintains a derived `memory ID → episode IDs` reverse lookup so detaching replaced/deleted memory records visits only affected episodes. Event replacement, shared links, and snapshot restoration are covered.
-- `contextPlanner.ts`: canonical personal names are explicitly the default for ordinary reference and familiar direct address; role/title labels are descriptors, not repetitive stock vocatives.
+- `contextPlanner.ts`: canonical personal names are explicitly the default for ordinary reference and familiar direct address; role/title labels are descriptors, not repetitive stock vocatives. Role/title phrases also act as weaker profile-activation cues, so scenes mentioning only a title can still inject the canonical identity guidance.
 - `contextAssemblyRegression.test.ts`: adds canonical-name prompt guidance and episode reverse-link restoration regressions.
 
 - `roleplayMemoryEngine.ts`: revision-scoped exact-duplicate consolidation data now caches the duplicate-member and cluster-provenance lookup maps used by context assembly. Public `consolidate()` still returns detached copies.
@@ -60,7 +60,7 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 ## Final verified synchronization checkpoint
 
 - Canonical engine implementation checkpoint synchronized: `772fec2b361ad579168b7b2b451bd1fc766326dc`; current canonical engine `main` after documentation-only commits: `9477b82a86c0412856542d253f38e04e79493389`.
-- Current RoleplAI `main`: `3333802864132ed68cf648bc2ca646216b88f9c3`; implementation sync checkpoint: `82122231e073ead6dbe0869184e5a94013892cee`.
+- Current RoleplAI `main`: `89cc328632d01d9969c6fbaf7e5697097eba8f3a`; implementation sync checkpoint: `82122231e073ead6dbe0869184e5a94013892cee`.
 - Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only the package-level `index.ts` barrel is intentionally excluded.
 - Latest app CI [52757662497](https://github.com/dhanzwh/RoleplAI/actions/runs/52757662497) passed live upstream parity, type-check, deterministic Memory V4 regression tests, and the production web build.
 - Latest Android APK [52455325273](https://github.com/dhanzwh/RoleplAI/actions/runs/52455325273) completed successfully and uploaded `RoleplAI-Android-arm64` artifact ID `18117236598` (49,047,465 bytes) on current app `main`.
