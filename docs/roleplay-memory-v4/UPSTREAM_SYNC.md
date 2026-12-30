@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream checkpoint: `772fec2b361ad579168b7b2b451bd1fc766326dc`
+- Synced upstream checkpoint: `82122231e073ead6dbe0869184e5a94013892cee`
 - Sync date: 2026-12-29
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
@@ -16,6 +16,12 @@ RoleplAI vendors TypeScript source because its server and host adapter import th
 The 52 TypeScript files under `src/lib/memoryV4/` are byte-identical to their canonical root-level counterparts in `roleplay-memory-engine/main`.
 
 The most recent implementation changes include:
+
+- `incrementalMemoryIndex.ts`: maintains a derived `sourceId → memory IDs` reverse lookup so source-scoped list/replacement/removal visits only the owning bucket. Source ownership moves and snapshot restoration rebuild the lookup correctly.
+- `roleplayMemoryEngine.ts`: uses the reverse source lookup for source-scoped listing and removal.
+- `episodicMemory.ts`: maintains a derived `memory ID → episode IDs` reverse lookup so detaching replaced/deleted memory records visits only affected episodes. Event replacement, shared links, and snapshot restoration are covered.
+- `contextPlanner.ts`: canonical personal names are explicitly the default for ordinary reference and familiar direct address; role/title labels are descriptors, not repetitive stock vocatives.
+- `contextAssemblyRegression.test.ts`: adds canonical-name prompt guidance and episode reverse-link restoration regressions.
 
 - `roleplayMemoryEngine.ts`: revision-scoped exact-duplicate consolidation data now caches the duplicate-member and cluster-provenance lookup maps used by context assembly. Public `consolidate()` still returns detached copies.
 - `episodicMemory.ts`: episode search prepares normalized query text/tokens once per scan, uses a shared token Set for field-overlap membership, and clones only the bounded sorted result set. A WeakMap keyed by private immutable-by-replacement episode records caches normalized field phrases/tokens; same-ID event replacement receives a fresh cache entry. The raw query remains available for the explicit participant-ID check, and returned episodes remain detached.
@@ -54,9 +60,9 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 ## Final verified synchronization checkpoint
 
 - Canonical engine implementation checkpoint synchronized: `772fec2b361ad579168b7b2b451bd1fc766326dc`; current canonical engine `main` after documentation-only commits: `9477b82a86c0412856542d253f38e04e79493389`.
-- Current RoleplAI `main`: `9db2c4aba59d37c500e49a1345804f3f1a9df4a9`; implementation sync checkpoint: `666a47b3f4eaa52927920918eea7ec346aeb648a`.
+- Current RoleplAI `main`: `729bde4ac3d73401218f1cf3b71c38999c72db1d`; implementation sync checkpoint: `82122231e073ead6dbe0869184e5a94013892cee`.
 - Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only the package-level `index.ts` barrel is intentionally excluded.
-- Latest app CI [52455325308](https://github.com/dhanzwh/RoleplAI/actions/runs/52455325308) passed live upstream parity, type-check, all 17 Memory V4 test cases, and the production web build.
+- Latest app CI [52757662497](https://github.com/dhanzwh/RoleplAI/actions/runs/52757662497) passed live upstream parity, type-check, deterministic Memory V4 regression tests, and the production web build.
 - Latest Android APK [52455325273](https://github.com/dhanzwh/RoleplAI/actions/runs/52455325273) completed successfully and uploaded `RoleplAI-Android-arm64` artifact ID `18117236598` (49,047,465 bytes) on current app `main`.
 - No user data or model weights were included. Snapshot schema remains v6.
 
