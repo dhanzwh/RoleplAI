@@ -31,11 +31,18 @@ export function createCharacterAddressingNormalizer(retain = 96): {
       // If the safe prefix ends after "Mas" or "Mas Abang", retain that
       // partial phrase until the following chunk can complete it.
       const boundaryPrefix = pending.slice(0, safeLength);
-      const addressStart = boundaryPrefix.toLowerCase().lastIndexOf("mas");
-      if (addressStart >= 0 && (addressStart === 0 || !/[A-Za-z]/.test(boundaryPrefix[addressStart - 1] || ""))) {
-        const partialAddress = boundaryPrefix.slice(addressStart).replace(/[\\t ]+/g, " ").toLowerCase();
-        if ("mas abang dhanendra".startsWith(partialAddress)) {
-          safeLength = addressStart;
+      if (!/\\bMas[\\t ]+Abang[\\t ]+Dhanendra\\b/i.test(boundaryPrefix)) {
+        // The cut may land inside any token, including "Mas" itself.
+        // Retain a suffix only when it is a genuine prefix of the exact
+        // known address, so unrelated names and ordinary words stay untouched.
+        const earliestCandidate = Math.max(0, safeLength - 20);
+        for (let start = earliestCandidate; start < safeLength; start++) {
+          if (start > 0 && /[A-Za-z]/.test(boundaryPrefix[start - 1] || "")) continue;
+          const partialAddress = boundaryPrefix.slice(start).replace(/[\\t ]+/g, " ").toLowerCase();
+          if ("mas abang dhanendra".startsWith(partialAddress)) {
+            safeLength = start;
+            break;
+          }
         }
       }
 
