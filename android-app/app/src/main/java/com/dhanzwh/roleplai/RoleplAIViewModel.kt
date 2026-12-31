@@ -49,7 +49,11 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
                     activeSessionId = sessions.firstOrNull()?.id,
                     embeddingGemmaInstalled = modelFiles.hasEmbeddingGemma(),
                     qwenRerankerInstalled = modelFiles.hasQwenReranker(),
-                    modelDownloadStatus = "Model files are verified in app-private storage."
+                    modelDownloadStatus = if (modelFiles.hasEmbeddingGemma() || modelFiles.hasQwenReranker()) {
+                        "Installed model files are verified in app-private storage."
+                    } else {
+                        "Optional on-device models are not installed."
+                    }
                 )
             }
         }
