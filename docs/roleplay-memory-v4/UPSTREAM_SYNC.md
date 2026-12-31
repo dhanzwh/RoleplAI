@@ -4,8 +4,8 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream TypeScript implementation checkpoint: `c33f9284939203b0f69203296f422fbdc0f57af1`.
-- Sync date: 2026-12-30
+- Synced upstream TypeScript implementation checkpoint: `bd5ab915de3a865530d98c5ffebdd4d76497ba7a`.
+- Sync date: 2026-12-31
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
 
@@ -20,7 +20,7 @@ The most recent implementation changes include:
 - `incrementalMemoryIndex.ts`: maintains a derived `sourceId → memory IDs` reverse lookup and `listRecordsBySourcePrefix()` so source-scoped operations and lorebook namespace refresh visit matching source buckets rather than scanning every memory. Source ownership moves and snapshot restoration rebuild the lookup correctly.
 - `roleplayMemoryEngine.ts`: uses the reverse source lookup for source-scoped listing and removal.
 - `episodicMemory.ts`: maintains a derived `memory ID → episode IDs` reverse lookup so detaching replaced/deleted memory records visits only affected episodes. Event replacement, shared links, and snapshot restoration are covered.
-- `entityCatalog.ts`: character records support typed, identity-linked `relationshipFacts` that distinguish biological parentage from co-resident household roles and can carry `knownByCharacterIds` knowledge boundaries. The lorebook parser links explicit Indonesian/English biological mother/child statements bidirectionally, retains explicit told/understands cues, and separately extracts positive co-residence links while excluding names in negated clauses. Co-residence never implies biological parentage.
+- `entityCatalog.ts`: character records support typed, identity-linked `relationshipFacts` that distinguish biological parentage from co-resident household roles and can carry `knownByCharacterIds` knowledge boundaries. The lorebook parser links explicit Indonesian/English biological mother/father and child statements bidirectionally, retains explicit told/understands cues for the child and named biological parent, and separately extracts positive co-residence links while excluding names in negated clauses. It derives a non-biological step-parent only from explicit biological parentage plus explicit spouse evidence; co-residence alone never implies parentage. Step-parent derivation also propagates the family relationship knowledge boundary to the spouse and other explicitly identified biological parents.
 - `contextPlanner.ts`: canonical personal names are explicitly the default for ordinary reference and familiar direct address; role/title labels are descriptors, not repetitive stock vocatives. Indonesian `Mas` and `Abang` are kinship/honorific terms rather than given names. Typed family relationships are rendered distinctly, biological parents are not replaced by aunt/courtesy titles, children receive direct maternal/paternal address guidance, step-parent bonds remain meaningful without being mislabeled as biological, and relationship facts are filtered by NPC knowledge when strict perspective mode is active.
 - `contextAssemblyRegression.test.ts`: adds canonical-name prompt guidance, Indonesian kinship-address, and episode reverse-link restoration regressions. Engine CJS regressions also cover parentage parsing, child awareness, non-biological co-resident caregivers, and relationship-knowledge isolation.
 
