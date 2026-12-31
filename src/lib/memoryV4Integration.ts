@@ -1,7 +1,7 @@
 /**
- * Roleplay Memory Engine v4.0 — Host Application Integration Adapter.
+ * Roleplay Memory Engine (Alpha) — Host Application Integration Adapter.
  *
- * Bridges the canonical v4.0 modules (imported verbatim from
+ * Bridges the canonical alpha modules (imported verbatim from
  * https://github.com/dhanzwh/roleplay-memory-engine into ./memoryV4/) with the
  * existing Express + React roleplay server while keeping legacy
  * `src/lib/lorebookMemoryEngine.ts` completely untouched.
@@ -18,7 +18,7 @@
  *    `AndroidColbertSemanticAdapter` is wired when a native bridge and `.rpmi`
  *    index are supplied; otherwise the adapter explicitly falls back to BM25F
  *    and records a clear diagnostic warning.
- * 4. SAFE MIGRATIONS & ROLLBACK: Loads v3 (v3.9/v4.0), v2 (v3.8), and v1 (v3.7)
+ * 4. SAFE MIGRATIONS & ROLLBACK: Loads v3 (v3.9/alpha), v2 (v3.8), and v1 (v3.7)
  *    campaign snapshots via `RoleplayMemoryEngine.fromJSON` and automatically
  *    writes a rollback backup before any restore, import, or migration overwrite.
  * 5. DETERMINISTIC GUARDS: Preserves character knowledge isolation, country
@@ -663,7 +663,7 @@ export class MemoryV4HostManager {
     const chunks = splitImmutableLorebookIntoChunks(rawLorebook);
     const sourceRevision = `sha256:${lorebookSha256Before.slice(0, 16)}`;
 
-    // Import into the v4.0 facade under a dedicated immutable namespace.
+    // Import into the alpha facade under a dedicated immutable namespace.
     // Other sources (e.g. derived turns, curated episodes) remain preserved.
     const importResult = state.engine.importLorebookChunks(IMMUTABLE_LOREBOOK_NAMESPACE, chunks, sourceRevision);
     this.invalidateSemanticDocuments(safeId, state, [
@@ -907,7 +907,7 @@ export class MemoryV4HostManager {
   }
 
   /**
-   * Builds bounded v4.0 roleplay context (memories, episodes, optional causal
+   * Builds bounded alpha roleplay context (memories, episodes, optional causal
    * recall, country locks, and character voice directives) for one chat turn.
    * Uses `AndroidColbertSemanticAdapter` when both a native bridge and loaded
    * `.rpmi` index are present; otherwise falls back explicitly to BM25F.
