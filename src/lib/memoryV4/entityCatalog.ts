@@ -21,6 +21,22 @@ export type AssetScope =
   | 'rental' | 'project-equipment' | 'bulk-procurement' | 'unknown';
 export type OwnerKind = 'character' | 'organization' | 'household' | 'location' | 'unknown';
 
+/** Explicit relationship fact between two canonical character identities. */
+export interface CharacterRelationshipFact {
+  relatedCharacterId: string;
+  relatedCharacterName: string;
+  /** Relationship from the owning profile's perspective, e.g. "biological mother". */
+  relationship: string;
+  /** Distinguishes biological parentage from caregiving or household roles. */
+  biological?: boolean;
+  /** True when the characters currently share a household; this does not imply parentage. */
+  coResident?: boolean;
+  /** If present, only these character perspectives know this relationship fact. */
+  knownByCharacterIds?: string[];
+  /** Optional context such as "Arkan has been told and understands this". */
+  details?: string;
+}
+
 export interface CharacterRecord {
   id: string;
   name: string;
@@ -28,6 +44,8 @@ export interface CharacterRecord {
   age?: string;
   role?: string;
   relationships: string[];
+  /** Structured, identity-linked family/household relationships with optional NPC knowledge boundaries. */
+  relationshipFacts?: CharacterRelationshipFact[];
   /** Optional speaker-specific forms of address, kept separate from aliases and personal names. */
   addressing?: string[];
   facts: string[];
@@ -690,8 +708,61 @@ function dedupeAssets(records: AssetRecord[]): AssetRecord[] {
   return [...map.values()];
 }
 
+function attachExplicitBiologicalParentFacts(text: string, characters: CharacterRecord[]): void {
+  const sourceLines = text.split('\n').map(line => line.trim().replace(/^[-*]\s*/, '')).filter(Boolean);
+  const evidence = sourceLines.join('\n');
+  const hasName = (line: string, name: string) => new RegExp('(?:^|[^\\p{L}\\p{N}])' + escapeRegex(name) + '(?:$|[^\\p{L}\\p{N}])', 'iu').test(line);
+  for (const child of characters) {
+    for (const parent of characters) {
+      if (child.id === parent.id) continue;
+      const childName = escapeRegex(child.name);
+      const parentName = escapeRegex(parent.name);
+      const motherPattern = new RegExp(parentName + '\\s+(?:(?:adalah|merupakan|ialah|is)\\s+)?(?:ibu kandung|ibu biologis|biological mother|real mother)\\s+(?:dari\\s+|of\\s+)?' + childName, 'iu');
+      const childPattern = new RegExp(childName + '\\s+(?:(?:adalah|merupakan|ialah|is)\\s+)?(?:anak kandung|putra kandung|putri kandung|biological child|biological son|biological daughter)\\s+(?:dari\\s+|of\\s+)?' + parentName, 'iu');
+      if (!motherPattern.test(evidence) && !childPattern.test(evidence)) continue;
+      const relationship = motherPattern.test(evidence) ? 'biological mother' : 'biological parent';
+      const knowledgePattern = new RegExp(childName + '[^\\n.]{0,180}(?:sudah|telah|pernah)\\s+(?:diberi tahu|diberitahu|dijelaskan|tahu|memahami)|(?:diberi tahu|diberitahu|dijelaskan|told|explained to)[^\\n.]{0,180}' + childName, 'iu');
+      const childKnows = knowledgePattern.test(evidence);
+      const knownByCharacterIds = childKnows ? [child.id] : undefined;
+      child.relationshipFacts = uniqueRelationshipFacts([
+        ...(child.relationshipFacts ?? []),
+        {
+          relatedCharacterId: parent.id,
+          relatedCharacterName: parent.name,
+          relationship,
+          biological: true,
+          knownByCharacterIds,
+          details: childKnows ? `${child.name} has been explicitly told and knows this biological relationship.` : undefined,
+        },
+      ]);
+      parent.relationshipFacts = uniqueRelationshipFacts([
+        ...(parent.relationshipFacts ?? []),
+        {
+          relatedCharacterId: child.id,
+          relatedCharacterName: child.name,
+          relationship: 'biological child',
+          biological: true,
+          knownByCharacterIds,
+          details: childKnows ? `${child.name} has been explicitly told and knows this biological relationship.` : undefined,
+        },
+      ]);
+    }
+  }
+}
+
+function uniqueRelationshipFacts(facts: CharacterRelationshipFact[]): CharacterRelationshipFact[] {
+  const seen = new Set<string>();
+  return facts.filter(fact => {
+    const key = `${fact.relatedCharacterId}| ${fact.relationship.toLowerCase()} | ${(fact.knownByCharacterIds ?? []).slice().sort().join(',')}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function buildLorebookCatalog(text: string): LorebookCatalog {
   const characters = dedupeCharacters([...extractCharacterCatalog(text), ...extractNarrativeCharacters(text)]);
+  attachExplicitBiologicalParentFacts(text, characters);
   // The source has a separate, explicitly named household-marriage section.
   // Link the two canonical profiles from that evidence rather than relying on
   // pronouns or proximity between unrelated bullet points.
