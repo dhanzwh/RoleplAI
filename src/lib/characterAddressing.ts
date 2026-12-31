@@ -25,7 +25,17 @@ export function createCharacterAddressingNormalizer(retain = 96): {
     push(chunk: string): string {
       pending += chunk || "";
       if (pending.length <= retainedLength) return "";
-      const safeLength = pending.length - retainedLength;
+      let safeLength = pending.length - retainedLength;
+
+      // Never split the known multi-token honorific at the emission boundary.
+      // If the safe prefix ends after "Mas" or "Mas Abang", retain that
+      // partial phrase until the following chunk can complete it.
+      const boundaryPrefix = pending.slice(0, safeLength);
+      const partialAddress = /(^|[^A-Za-z])Mas(?:[\\t ]+Abang(?:[\\t ]+Dhanendra)?)?$/i.exec(boundaryPrefix);
+      if (partialAddress) {
+        safeLength = partialAddress.index + partialAddress[1].length;
+      }
+
       const safe = pending.slice(0, safeLength);
       pending = pending.slice(safeLength);
       return normalizeCharacterAddressing(safe);
