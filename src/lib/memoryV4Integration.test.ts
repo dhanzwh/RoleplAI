@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { MemoryV4HostManager } from './memoryV4Integration';
+import { MemoryV4HostManager, splitImmutableLorebookIntoChunks } from './memoryV4Integration';
 import { SemanticRetrievalIndex } from './memoryV4/semanticRetrieval';
 import type { MemoryIngestInput } from './memoryV4/memoryIntelligence';
 
@@ -123,4 +123,22 @@ test('source deletion removes and persists matching semantic vectors without tou
   } finally {
     fs.rmSync(fixture.directory, { recursive: true, force: true });
   }
+});
+
+test('dated lorebook event summaries become independent chunks for automatic structuring', () => {
+  const raw = `DATABASE & KATALOG LOREBOOK
+- [Event 05/05/2026 19:02:00]: **Waktu & Lokasi:** Selasa, 5 Mei 2026; Sayap Timur Tenda Balai Desa Ponjong.
+- **Karakter Terlibat:** Nadia Sutanto, Retno Kusumaningrum.
+Kronologi event pertama.
+
+- [Event 05/05/2026 19:08:00]: **Waktu & Lokasi:** Selasa, 5 Mei 2026; Pendopo Balai Desa Ponjong.
+- **Karakter Terlibat:** Dhanu Narendra, Nadia Sutanto.
+Kronologi event kedua.`;
+  const chunks = splitImmutableLorebookIntoChunks(raw);
+  const eventChunks = chunks.filter(chunk => /\\[Event\\s+05\\/05\\/2026/.test(chunk.text));
+  assert.equal(eventChunks.length, 2, 'each dated event marker creates its own independently searchable chunk');
+  assert.match(eventChunks[0].text, /Retno Kusumaningrum/);
+  assert.doesNotMatch(eventChunks[0].text, /Dhanu Narendra/);
+  assert.match(eventChunks[1].text, /Dhanu Narendra/);
+  assert.doesNotMatch(eventChunks[1].text, /Retno Kusumaningrum/);
 });
