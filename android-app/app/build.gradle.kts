@@ -36,6 +36,7 @@ android {
     }
 
     buildFeatures { compose = true }
+    androidResources { noCompress += listOf("tflite", "bin", "litertlm") }
 
 
     externalNativeBuild {
