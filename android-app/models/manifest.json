@@ -8,12 +8,12 @@
       "file": "embeddinggemma-2-text-270m.litertlm",
       "sizeBytesApprox": 165000000,
       "sha256": "2d079ee2f6f066b1f368e8d7c819f55214eaef1d0513b312321901f30ab286fb",
-      "runtime": "LiteRT-LM"
+      "runtime": "LiteRT-LM 0.21.0"
     },
     "qwen3Reranker06B": {
       "repository": "litert-community/Qwen3-Reranker-0.6B-LiteRT",
       "revision": "cf03b1fe9a326b368c833c3d032489d7d3574b3f",
-      "runtime": "LiteRT CompiledModel",
+      "runtime": "LiteRT 2.5.0 CompiledModel (YNNPACK + GPU accelerator)",
       "files": [
         {
           "file": "qwen3rerank_gpu_fp16.tflite",
@@ -40,7 +40,7 @@
   },
   "delivery": {
     "default": "on-demand download to app-private storage",
-    "optionalOfflinePack": "android-app/app/src/main/assets/models/",
+    "optionalOfflinePack": "android-app/model-payload/ (git-ignored validation cache; not packaged in APK)",
     "approximateCombinedBytes": 1359000000
   }
 }
