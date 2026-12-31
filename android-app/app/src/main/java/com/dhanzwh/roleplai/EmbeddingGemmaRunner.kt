@@ -17,7 +17,7 @@ class EmbeddingGemmaRunner(modelFile: File) : Closeable {
     fun embed(input: String): FloatArray {
         require(input.isNotBlank()) { "Embedding input must not be blank." }
         val result = engine.computeEmbedding(listOf(InputData.Text(input)))
-        val vector = result.embedding.toFloatArray()
+        val vector = result.embedding
         require(vector.isNotEmpty() && vector.all(Float::isFinite)) { "EmbeddingGemma returned an invalid vector." }
         return vector
     }
