@@ -16,3 +16,6 @@ android-app/app/src/main/assets/roleplai/
 android-app/app/src/main/jniLibs/
 android-app/node-mobile/
 .android-runtime-staging/
+
+# Optional, locally staged offline model-pack assets (large files)
+android-app/app/src/main/assets/models/
