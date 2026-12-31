@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
 }
@@ -15,13 +14,13 @@ val versionCodeValue = versionParts.groupValues[1].toInt() * 1_000_000 +
 
 android {
     namespace = "com.dhanzwh.roleplai"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "26.3.11579264"
 
     defaultConfig {
         applicationId = "com.dhanzwh.roleplai"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = versionCodeValue
         versionName = roleplaiVersion
 
