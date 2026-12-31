@@ -513,10 +513,12 @@ export class MemoryV4HostManager {
   private invalidateSemanticDocuments(safeId: string, state: SessionState, recordIds: string[]): number {
     if (recordIds.length === 0) return 0;
     let removed = 0;
-    for (const recordId of new Set(recordIds)) {
-      if (state.semanticIndex.remove(recordId)) removed++;
+    if (state.semanticIndex) {
+      for (const recordId of new Set(recordIds)) {
+        if (state.semanticIndex.remove(recordId)) removed++;
+      }
+      if (removed > 0) this.persistSemanticIndex(safeId, state.semanticIndex);
     }
-    if (state.semanticIndex && removed > 0) this.persistSemanticIndex(safeId, state.semanticIndex);
     const denseRemoved = state.denseIndex.removeMany(recordIds);
     if (denseRemoved.length > 0) this.persistDenseIndex(safeId, state.denseIndex);
     return removed + denseRemoved.length;
