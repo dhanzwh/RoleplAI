@@ -24,7 +24,7 @@ import { searchCatalogBM25F, searchRoleplayHybrid } from './hybridRetrieval'; //
 import type { RankedSearchHit } from './hybridRetrieval'; // Uses the extended hit shape only when optional ranking diagnostics are requested.
 import type { LambdaMARTModel, RankFeatureWeights } from './learningToRank'; // Defines the optional loaded model and heuristic overrides accepted by planContext().
 import type { RoleplayKnowledgeGraph } from './knowledgeGraph';
-import type { LorebookCatalog, AssetRecord, CharacterRecord } from './entityCatalog';
+import type { LorebookCatalog, AssetRecord, CharacterRecord, CharacterRelationshipFact } from './entityCatalog';
 import { parseRoleplayInput } from './roleplayInput';
 import type { RoleplayInputAnalysis } from './roleplayInput';
 
@@ -56,6 +56,8 @@ export interface CharacterProfile {
   description?: string;
   traits?: string[];
   relationships?: string[];
+  /** Structured, identity-linked family/household relationships with optional NPC knowledge boundaries. */
+  relationshipFacts?: CharacterRelationshipFact[];
   /** Explicit speaker-specific forms of address; these are not aliases or personal names. */
   addressing?: string[];
   facts?: string[];
@@ -287,6 +289,16 @@ function profileText(profile: CharacterProfile, hasIndonesianAddressCue = false)
   add('Description', profile.description);
   add('Traits', profile.traits);
   add('Relationships', profile.relationships);
+  if (profile.relationshipFacts?.length) {
+    const facts = profile.relationshipFacts.map(fact => {
+      const flags = [fact.biological ? 'biological' : '', fact.coResident ? 'co-resident household' : ''].filter(Boolean).join(', ');
+      return `${profile.name} → ${fact.relatedCharacterName}: ${fact.relationship}${flags ? ` (${flags})` : ''}.${fact.details ? ` ${fact.details}` : ''}`;
+    });
+    add('Explicit family and household relationship facts', facts);
+    if (profile.relationshipFacts.some(fact => fact.biological && /\b(?:mother|father|parent|son|daughter|child)\b/i.test(fact.relationship))) {
+      lines.push('KINSHIP IDENTITY RULE: Preserve explicitly recorded biological parent-child relationships. Do not replace a biological parent with an aunt/uncle or other courtesy-family title. A step-parent, caregiver, or co-resident household member is not automatically a biological parent. A child can know their biological parent even while living in another household.');
+    }
+  }
   add('Established forms of address', profile.addressing);
   const addressEvidence = [...(profile.addressing ?? []), ...(profile.relationships ?? []), ...(profile.facts ?? []), ...(profile.aliases ?? []), profile.description ?? ''].join(' '); // Detects explicit Indonesian kinship-address context without treating these terms as identity aliases.
   if (hasIndonesianAddressCue || /\b(?:abang|mas)\b/iu.test(addressEvidence)) lines.push(`INDONESIAN KINSHIP ADDRESS: "Abang" and "Mas" are forms of address/honorifics here, not personal names. Use at most one before the canonical personal name; never stack them as "Mas Abang ${profile.name}". Preserve the family's explicitly established form of address when speaking as family. A speaker whose established Javanese register uses "Mas" may instead say "Mas ${profile.name}". Do not treat "Abang" as this character's first or given name, and never use both "Mas" and "Abang" to address this same person in one sentence.`); // Prevents synonymous honorific stacking while preserving speaker-specific cultural register.
@@ -299,7 +311,7 @@ function activeProfiles(input: PlanInput, count: (s: string) => number, perspect
   for (const c of input.catalog?.characters ?? []) {
     profileMap.set(c.id, {
       id: c.id, name: c.name, aliases: c.aliases, age: c.age, role: c.role,
-      relationships: c.relationships, addressing: c.addressing, facts: c.facts, description: c.facts.slice(0, 3).join(' '),
+      relationships: c.relationships, relationshipFacts: c.relationshipFacts, addressing: c.addressing, facts: c.facts, description: c.facts.slice(0, 3).join(' '),
     });
   }
   for (const p of input.characters ?? []) {
@@ -354,10 +366,13 @@ function activeProfiles(input: PlanInput, count: (s: string) => number, perspect
       age: allowField('age') ? p.age : undefined,
       role: allowField('role') ? p.role : undefined,
       relationships: allowField('relationships') ? p.relationships : [],
+      relationshipFacts: allowField('relationships')
+        ? (p.relationshipFacts ?? []).filter(fact => !strictKnowledge || !fact.knownByCharacterIds || perspectiveIds.every(pov => fact.knownByCharacterIds?.includes(pov)))
+        : [],
       addressing: allowField('relationships') ? p.addressing : [],
       facts: allowField('facts') ? p.facts : [],
     };
-    const hasProfileFields = !!(view.age || view.role || view.relationships?.length || view.addressing?.length || view.facts?.length);
+    const hasProfileFields = !!(view.age || view.role || view.relationships?.length || view.relationshipFacts?.length || view.addressing?.length || view.facts?.length);
     const identityOnly = strictKnowledge && !fullProfileAllowed && !hasProfileFields;
     const hasIndonesianAddressCue = /\b(?:abang|mas)\b/iu.test([...haystacks.map(item => item.text), ...(p.aliases ?? []), ...(p.relationships ?? []), ...(p.addressing ?? []), ...(p.facts ?? []), p.description ?? ''].join(' ')); // Activates the Indonesian kinship rule from the current scene even when the profile has no dedicated address field.
     const rendered = identityOnly
