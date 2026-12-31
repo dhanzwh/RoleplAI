@@ -147,6 +147,10 @@ export function SettingsModal(props: SettingsModalProps) {
   const [isLoadingV4, setIsLoadingV4] = useState<boolean>(false);
   const [memoryV4Message, setMemoryV4Message] = useState<string | null>(null);
   const [lorebookStructurePreview, setLorebookStructurePreview] = useState<any>(null);
+  const [lorebookEntries, setLorebookEntries] = useState<any[]>([]);
+  const [lorebookEntriesTotal, setLorebookEntriesTotal] = useState<number>(0);
+  const [lorebookEntriesQuery, setLorebookEntriesQuery] = useState<string>("");
+  const [lorebookEntriesCategory, setLorebookEntriesCategory] = useState<string>("");
 
   const getActiveV4SessionId = () => activeSessionId || "default";
 
@@ -188,6 +192,7 @@ export function SettingsModal(props: SettingsModalProps) {
         setMemoryV4Message(
           `Synced ${data.audit.chunkCount} chunks read-only. SHA-256 unchanged: ${data.audit.unchanged ? "YES" : "NO"}`
         );
+        await loadStructuredLoreEntries();
       } else {
         setMemoryV4Message(data.error || "Read-only sync failed.");
       }
@@ -216,6 +221,22 @@ export function SettingsModal(props: SettingsModalProps) {
       if (!res.ok || !data.success) throw new Error(data.error || "Lorebook analysis failed.");
       setLorebookStructurePreview(data);
       setMemoryV4Message(`Analisis selesai: ${data.summary.entries} entry terdeteksi. Sumber asli tidak diubah.`);
+    } catch (err: any) {
+      setMemoryV4Message(err?.message || String(err));
+    } finally {
+      setIsLoadingV4(false);
+    }
+  };
+
+  const loadStructuredLoreEntries = async () => {
+    setIsLoadingV4(true);
+    try {
+      const params = new URLSearchParams({ q: lorebookEntriesQuery, category: lorebookEntriesCategory, limit: "40" });
+      const res = await fetch(`/api/memory-v4/${encodeURIComponent(getActiveV4SessionId())}/lorebook/entries?${params.toString()}`);
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to load structured lore entries.");
+      setLorebookEntries(data.entries || []);
+      setLorebookEntriesTotal(Number(data.total) || 0);
     } catch (err: any) {
       setMemoryV4Message(err?.message || String(err));
     } finally {
@@ -2811,6 +2832,65 @@ export function SettingsModal(props: SettingsModalProps) {
                       </div>
                     </div>
                   )}
+
+                  <div className="space-y-2 bg-[#24131d] border border-[#4d283c] rounded-lg p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong className="text-xs text-gray-100">Lorebook Entry Browser</strong>
+                      <span className="text-[10px] text-gray-400">{lorebookEntriesTotal} structured entries</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_160px_auto] gap-2">
+                      <input
+                        value={lorebookEntriesQuery}
+                        onChange={e => setLorebookEntriesQuery(e.target.value)}
+                        placeholder="Search title, character, date, place, or detail..."
+                        className="w-full bg-black/20 border border-[#4d283c] rounded-lg px-3 py-2 text-xs text-gray-200 placeholder:text-gray-500"
+                      />
+                      <select
+                        value={lorebookEntriesCategory}
+                        onChange={e => setLorebookEntriesCategory(e.target.value)}
+                        className="bg-black/20 border border-[#4d283c] rounded-lg px-2 py-2 text-xs text-gray-200"
+                      >
+                        <option value="">All categories</option>
+                        <option value="event">Events</option>
+                        <option value="character">Characters</option>
+                        <option value="relationship">Relationships</option>
+                        <option value="location">Locations</option>
+                        <option value="organization">Organizations</option>
+                        <option value="world-rule">World rules</option>
+                        <option value="object">Objects</option>
+                        <option value="general">General</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={loadStructuredLoreEntries}
+                        disabled={isLoadingV4}
+                        className="px-3 py-2 rounded-lg border border-pink-500/40 bg-pink-600/20 text-pink-200 text-xs disabled:opacity-40"
+                      >
+                        Search entries
+                      </button>
+                    </div>
+                    {lorebookEntries.length > 0 ? (
+                      <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                        {lorebookEntries.map((entry: any) => (
+                          <details key={entry.id} className="rounded-md border border-[#4d283c]/70 bg-black/15 p-2">
+                            <summary className="cursor-pointer text-[11px] text-gray-100">
+                              <span className="font-semibold">{entry.title}</span>
+                              <span className="ml-2 text-pink-300">{entry.category}</span>
+                              {entry.date && <span className="ml-2 text-gray-400">{entry.date}</span>}
+                            </summary>
+                            <div className="mt-2 space-y-1 text-[10px] text-gray-300">
+                              {entry.location && <div>Place: {entry.location}</div>}
+                              {entry.participants?.length > 0 && <div>Participants: {entry.participants.join(", ")}</div>}
+                              {entry.fields?.slice(0, 8).map((field: any, index: number) => <div key={index}><span className="text-gray-500">{field.key}:</span> {field.value}</div>)}
+                              <div className="pt-1 text-gray-500 whitespace-pre-wrap break-words">{entry.sourceText?.slice(0, 1400)}</div>
+                            </div>
+                          </details>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-gray-500">Belum ada hasil. Jalankan Sync Lorebook atau tekan Search entries setelah sinkronisasi.</p>
+                    )}
+                  </div>
 
                   {memoryV4Message && (
                     <div className="text-[11px] text-emerald-300 bg-emerald-950/30 border border-emerald-700/40 rounded-lg px-3 py-2">
