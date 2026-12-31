@@ -13,7 +13,7 @@ on:
       version:
         description: "Android release version"
         required: true
-        default: "0.1.0"
+        default: "0.1.0-alpha.1"
 
 permissions:
   contents: write
@@ -69,9 +69,9 @@ jobs:
         run: |
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             VERSION="${{ github.event.inputs.version }}"
-          elif [[ "${GITHUB_REF}" == refs/tags/android-v* ]]; then
+          elif [[ "${GITHUB_REF}" == refs/tags/android-alpha-* ]]; then
             VERSION="${GITHUB_REF_NAME#android-alpha-}"
-            VERSION="${VERSION#v}"
+            
           else
             VERSION="0.1.0-alpha.1"
           fi
@@ -89,7 +89,7 @@ jobs:
 
       - name: Publish GitHub Release
         if: >
-          startsWith(github.ref, 'refs/tags/android-v') ||
+          startsWith(github.ref, 'refs/tags/android-alpha-') ||
           github.event_name == 'workflow_dispatch' ||
           (github.event_name == 'pull_request' &&
            github.event.action == 'closed' &&
