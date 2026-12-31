@@ -973,6 +973,51 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
     }
   });
 
+  app.get("/api/memory-v4/:sessionId/lorebook/entries", (req, res) => {
+    try {
+      const query = String(req.query.q || "").trim().toLocaleLowerCase("id");
+      const category = String(req.query.category || "").trim().toLowerCase();
+      const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 40));
+      const offset = Math.max(0, Number(req.query.offset) || 0);
+      const records = memoryV4Manager.listMemoryRecords(req.params.sessionId)
+        .filter(record => record.sourceId.startsWith("lorebook:immutable:") && Boolean(record.lorebookStructure))
+        .filter(record => !category || record.lorebookStructure?.category === category)
+        .filter(record => {
+          if (!query) return true;
+          const structure = record.lorebookStructure!;
+          const searchable = [
+            structure.title, structure.category, structure.dateLabel, structure.isoDate,
+            structure.location, ...structure.participants,
+            ...structure.fields.flatMap(field => [field.key, field.value]),
+            ...structure.searchTags, record.text,
+          ].join(" ").toLocaleLowerCase("id");
+          return searchable.includes(query);
+        })
+        .sort((a, b) => (a.lorebookStructure?.isoDate || "").localeCompare(b.lorebookStructure?.isoDate || "") || a.id.localeCompare(b.id));
+      return res.json({
+        success: true,
+        total: records.length,
+        offset,
+        limit,
+        entries: records.slice(offset, offset + limit).map(record => ({
+          id: record.id,
+          title: record.lorebookStructure?.title ?? record.title ?? "Lorebook entry",
+          category: record.lorebookStructure?.category ?? "general",
+          date: record.lorebookStructure?.isoDate,
+          time: record.lorebookStructure?.timeLabel,
+          location: record.lorebookStructure?.location,
+          participants: record.lorebookStructure?.participants ?? [],
+          fields: record.lorebookStructure?.fields ?? [],
+          tags: record.tags,
+          sourceId: record.sourceId,
+          sourceText: record.sourceText,
+        })),
+      });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
   app.post("/api/memory-v4/:sessionId/lorebook/preview", (req, res) => {
     try {
       const lorebook = req.body?.lorebook;
