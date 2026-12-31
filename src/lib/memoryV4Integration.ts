@@ -49,6 +49,8 @@ import {
   type MemoryEngineSnapshot,
 } from "./memoryV4/roleplayMemoryEngine";
 import { SemanticRetrievalIndex } from "./memoryV4/semanticRetrieval";
+import { DenseSemanticIndex, OnDeviceDenseRetrieval } from "./memoryV4/onDeviceDenseRetrieval";
+import { createAndroidNativeModelBridge, type AndroidNativeModelBridge } from "./memoryV4/androidNativeModelBridge";
 import {
   AndroidColbertSemanticAdapter,
   type AndroidColbertBridge,
@@ -90,7 +92,7 @@ export interface MemoryV4BackupEntry {
 
 export interface MemoryV4SessionStatus {
   sessionId: string;
-  engineVersion: "4.9";
+  engineVersion: "alpha";
   snapshotSchemaVersion: 6;
   roleplayMode: RoleplayModeProfile | null;
   recordsCount: number;
@@ -104,7 +106,10 @@ export interface MemoryV4SessionStatus {
   activeWorldFacts: number;
   npcProfileEvolutions: number;
   npcKnowledgeGrants: number;
-  retrievalMode: "colbert-hybrid" | "bm25f-fallback";
+  retrievalMode: "embeddinggemma-qwen-hybrid" | "embeddinggemma-dense" | "colbert-hybrid" | "bm25f-fallback";
+  denseSemanticIndexLoaded: boolean;
+  denseSemanticDocumentsCount: number;
+  nativeDenseBridgeAttached: boolean;
   colbertModel: {
     modelId: string;
     androidArtifactId: string;
@@ -153,7 +158,7 @@ export interface MemoryV4TurnResult {
   context: MemoryContextResult;
   voiceDirectives: VoiceDirective[];
   promptBlock: string;
-  retrievalMode: "colbert-hybrid" | "bm25f-fallback";
+  retrievalMode: "embeddinggemma-qwen-hybrid" | "embeddinggemma-dense" | "colbert-hybrid" | "bm25f-fallback";
   countryLockIds: string[];
   lorebookAudit: LorebookImmutabilityAudit | null;
   warnings: string[];
@@ -170,6 +175,7 @@ interface SessionState {
   engine: RoleplayMemoryEngine;
   semanticIndex: SemanticRetrievalIndex | null;
   nativeBridge: AndroidColbertBridge | null;
+  denseIndex: DenseSemanticIndex;
   lastLorebookHash: string | null;
   lastAudit: LorebookImmutabilityAudit | null;
 }
@@ -364,11 +370,13 @@ function validateSnapshotPayload(payload: unknown): AnyMemoryV4Snapshot {
 
 export class MemoryV4HostManager {
   private readonly baseDir: string;
+  private readonly nativeDenseBridge: AndroidNativeModelBridge | null;
   private readonly backupsDir: string;
   private readonly sessions = new Map<string, SessionState>();
 
   constructor(baseDir: string = DEFAULT_BASE_DIR) {
     this.baseDir = path.resolve(baseDir);
+    this.nativeDenseBridge = process.env.ROLEPLAI_NATIVE_MODEL_URL ? createAndroidNativeModelBridge(process.env.ROLEPLAI_NATIVE_MODEL_URL) : null;
     this.backupsDir = resolveConfinedPath(this.baseDir, "backups");
     this.ensureDirs();
   }
@@ -385,6 +393,7 @@ export class MemoryV4HostManager {
       snapshotPath: resolveConfinedPath(this.baseDir, `${safeId}.snapshot.json`),
       sidecarPath: resolveConfinedPath(this.baseDir, `${safeId}.semantic.rpmi`),
       auditPath: resolveConfinedPath(this.baseDir, `${safeId}.audit.json`),
+      denseIndexPath: resolveConfinedPath(this.baseDir, `${safeId}.dense.json`),
     };
   }
 
@@ -393,7 +402,7 @@ export class MemoryV4HostManager {
    * initializes a fresh `RoleplayMemoryEngine` with core geography and voice rules.
    */
   public getOrLoadSession(sessionId: string): SessionState {
-    const { safeId, snapshotPath, sidecarPath, auditPath } = this.getSessionPaths(sessionId);
+    const { safeId, snapshotPath, sidecarPath, auditPath, denseIndexPath } = this.getSessionPaths(sessionId);
     const cached = this.sessions.get(safeId);
     if (cached) return cached;
 
@@ -428,6 +437,15 @@ export class MemoryV4HostManager {
       }
     }
 
+    let denseIndex = new DenseSemanticIndex(768);
+    if (fs.existsSync(denseIndexPath)) {
+      try {
+        denseIndex = DenseSemanticIndex.fromJSON(JSON.parse(fs.readFileSync(denseIndexPath, "utf8")));
+      } catch (error) {
+        console.warn(`[MEMORY ALPHA] Failed to restore dense sidecar for ${safeId}; it will be rebuilt from lorebook sources:`, error);
+      }
+    }
+
     let lastAudit: LorebookImmutabilityAudit | null = null;
     if (fs.existsSync(auditPath)) {
       try {
@@ -441,11 +459,25 @@ export class MemoryV4HostManager {
       engine,
       semanticIndex,
       nativeBridge: null,
+      denseIndex,
       lastLorebookHash: lastAudit?.lorebookSha256After || null,
       lastAudit,
     };
     this.sessions.set(safeId, state);
     return state;
+  }
+
+  private persistDenseIndex(safeId: string, index: DenseSemanticIndex): void {
+    this.ensureDirs();
+    const target = resolveConfinedPath(this.baseDir, `${safeId}.dense.json`);
+    const tmp = resolveConfinedPath(this.baseDir, `${safeId}.dense.json.tmp`);
+    if (index.size === 0) {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      if (fs.existsSync(target)) fs.unlinkSync(target);
+      return;
+    }
+    fs.writeFileSync(tmp, JSON.stringify(index.toJSON()), "utf8");
+    fs.renameSync(tmp, target);
   }
 
   private persistSnapshot(safeId: string, engine: RoleplayMemoryEngine): void {
@@ -479,13 +511,15 @@ export class MemoryV4HostManager {
    * sufficient to decide whether an embedding is still valid.
    */
   private invalidateSemanticDocuments(safeId: string, state: SessionState, recordIds: string[]): number {
-    if (!state.semanticIndex || recordIds.length === 0) return 0;
+    if (recordIds.length === 0) return 0;
     let removed = 0;
     for (const recordId of new Set(recordIds)) {
       if (state.semanticIndex.remove(recordId)) removed++;
     }
-    if (removed > 0) this.persistSemanticIndex(safeId, state.semanticIndex);
-    return removed;
+    if (state.semanticIndex && removed > 0) this.persistSemanticIndex(safeId, state.semanticIndex);
+    const denseRemoved = state.denseIndex.removeMany(recordIds);
+    if (denseRemoved.length > 0) this.persistDenseIndex(safeId, state.denseIndex);
+    return removed + denseRemoved.length;
   }
 
   private persistAudit(safeId: string, audit: LorebookImmutabilityAudit): void {
@@ -908,7 +942,53 @@ export class MemoryV4HostManager {
     };
 
     let context: MemoryContextResult;
-    let retrievalMode: "colbert-hybrid" | "bm25f-fallback" = "bm25f-fallback";
+    let retrievalMode: MemoryV4TurnResult["retrievalMode"] = "bm25f-fallback";
+
+    if (this.nativeDenseBridge) {
+      try {
+        const health = await this.nativeDenseBridge.health();
+        if (health.embeddingGemmaInstalled) {
+          const sourceRecords = state.engine.list().filter(record => record.sourceId.startsWith(`${IMMUTABLE_LOREBOOK_NAMESPACE}:`));
+          const missingRecords = sourceRecords.filter(record => !state.denseIndex.has(record.id)).slice(0, 12);
+          if (missingRecords.length > 0) {
+            const adapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge, health.qwenRerankerInstalled ? this.nativeDenseBridge : undefined);
+            const indexed = await adapter.indexDocuments(missingRecords.map(record => ({
+              id: record.id,
+              title: record.title,
+              text: record.text,
+              sourceRevision: record.sourceRevision,
+            })));
+            this.persistDenseIndex(this.getSessionPaths(input.sessionId).safeId, state.denseIndex);
+            if (indexed.failed.length > 0) warnings.push(`Dense indexing skipped ${indexed.failed.length} lorebook entries: ${indexed.failed[0].message}`);
+          }
+          const documents = new Map(sourceRecords.map(record => [record.id, {
+            id: record.id,
+            title: record.title,
+            text: record.text,
+            sourceRevision: record.sourceRevision,
+          }]));
+          const allowedDocumentIds = state.engine.getEligibleMemoryIds(contextOptions);
+          const adapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge, health.qwenRerankerInstalled ? this.nativeDenseBridge : undefined);
+          if (state.denseIndex.size > 0) {
+            const hits = await adapter.search(input.query, documents, {
+              allowedDocumentIds,
+              candidateLimit: 24,
+              resultLimit: 16,
+            });
+            contextOptions.externalSemanticHits = hits.map(hit => ({
+              id: hit.id,
+              score: hit.rerankerScore ?? hit.cosineScore,
+            }));
+            retrievalMode = health.qwenRerankerInstalled ? "embeddinggemma-qwen-hybrid" : "embeddinggemma-dense";
+          }
+          if (missingRecords.length > 0) warnings.push(`EmbeddingGemma is indexing lorebook entries in small batches (${state.denseIndex.size}/${sourceRecords.length} indexed).`);
+        } else {
+          warnings.push("EmbeddingGemma 2 is not installed; BM25F/RRF remains active.");
+        }
+      } catch (error) {
+        warnings.push(`On-device dense retrieval failed; BM25F/RRF fallback used. ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
 
     if (state.nativeBridge && state.semanticIndex && state.semanticIndex.size > 0) {
       const adapter = new AndroidColbertSemanticAdapter(
@@ -918,14 +998,14 @@ export class MemoryV4HostManager {
       );
       context = await adapter.buildContext(input.query, contextOptions);
       const fellBack = context.warnings.some((w) => w.includes("BM25F fallback was used"));
-      retrievalMode = fellBack ? "bm25f-fallback" : "colbert-hybrid";
+      if (retrievalMode === "bm25f-fallback") retrievalMode = fellBack ? "bm25f-fallback" : "colbert-hybrid";
     } else {
       context = state.engine.buildContext(input.query, contextOptions);
-      if (!state.nativeBridge) {
+      if (retrievalMode === "bm25f-fallback" && !state.nativeBridge && !this.nativeDenseBridge) {
         warnings.push(
           "ColBERT native Android ONNX bridge not attached in this runtime; BM25F/RRF lexical fallback used."
         );
-      } else if (!state.semanticIndex || state.semanticIndex.size === 0) {
+      } else if (retrievalMode === "bm25f-fallback" && (!state.semanticIndex || state.semanticIndex.size === 0)) {
         warnings.push(
           "No .rpmi semantic sidecar vectors loaded for this session; BM25F/RRF lexical fallback used."
         );
@@ -1039,7 +1119,7 @@ export class MemoryV4HostManager {
 
     return {
       sessionId: safeId,
-      engineVersion: "4.9",
+      engineVersion: "alpha",
       snapshotSchemaVersion: 6,
       roleplayMode: state.engine.getRoleplayMode(),
       recordsCount: state.engine.size,
@@ -1053,7 +1133,10 @@ export class MemoryV4HostManager {
       activeWorldFacts: state.engine.worldState.query().length,
       npcProfileEvolutions: state.engine.npcProfiles.listEvolutions().length,
       npcKnowledgeGrants: state.engine.knowledge.toJSON().grants.length,
-      retrievalMode: hasColbert ? "colbert-hybrid" : "bm25f-fallback",
+      retrievalMode: hasColbert ? "colbert-hybrid" : state.denseIndex.size > 0 ? "embeddinggemma-dense" : "bm25f-fallback",
+      denseSemanticIndexLoaded: state.denseIndex.size > 0,
+      denseSemanticDocumentsCount: state.denseIndex.size,
+      nativeDenseBridgeAttached: Boolean(this.nativeDenseBridge),
       colbertModel: {
         modelId: JINA_COLBERT_V2_ANDROID.modelId,
         androidArtifactId: JINA_COLBERT_V2_ANDROID.androidArtifactId,
