@@ -30,7 +30,11 @@ class Qwen3Reranker(modelDirectory: File) : Closeable {
 
     init {
         require(graphFile.isFile && embeddingFile.isFile) { "Qwen reranker model files are missing." }
-        model = CompiledModel.create(graphFile.absolutePath, CompiledModel.Options(Accelerator.CPU), null)
+        model = runCatching {
+            CompiledModel.create(graphFile.absolutePath, CompiledModel.Options(Accelerator.GPU), null)
+        }.getOrElse {
+            CompiledModel.create(graphFile.absolutePath, CompiledModel.Options(Accelerator.CPU), null)
+        }
         inputs = model.createInputBuffers()
         outputs = model.createOutputBuffers()
         embeddingChannel = RandomAccessFile(embeddingFile, "r").channel
