@@ -15,7 +15,7 @@ The Android app downloads each model only after the user presses its download bu
 
 This keeps the default APK reasonably small and avoids a 1.36 GB mandatory download. Model checksums are cached after verification so the app does not hash hundreds of megabytes on every health check.
 
-## Optional offline model-pack APK
+## Local model payload cache
 
 To fetch the pinned model files into a local, git-ignored payload cache for inspection or future AI-pack packaging:
 
