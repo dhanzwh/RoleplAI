@@ -163,7 +163,7 @@ export function SettingsModal(props: SettingsModalProps) {
         setMemoryV4Status(data.status);
         setMemoryV4Message(null);
       } else {
-        setMemoryV4Message(data.error || "Failed to load v4.0 status.");
+        setMemoryV4Message(data.error || "Failed to load memory status.");
       }
     } catch (err: any) {
       setMemoryV4Message(err?.message || String(err));
@@ -272,7 +272,7 @@ export function SettingsModal(props: SettingsModalProps) {
       setMemoryV4Message("No rollback backup available yet.");
       return;
     }
-    if (!window.confirm(`Rollback Memory Engine v4.0 state to backup ${latestBackup.backupId}?`)) {
+    if (!window.confirm(`Rollback memory state to backup ${latestBackup.backupId}?`)) {
       return;
     }
     setIsLoadingV4(true);
@@ -2679,14 +2679,14 @@ export function SettingsModal(props: SettingsModalProps) {
                   </div>
                 </div>
 
-                {/* Roleplay Memory Engine v4.0 (Optional Layer + BM25F/RRF Fallback) */}
+                {/* Roleplay Memory Engine (Alpha) (Optional Layer + BM25F/RRF Fallback) */}
                 <div className="space-y-4 bg-[#1a0c14] border border-[#3d1f2e] rounded-xl p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Shield size={16} className="text-pink-400" />
                       <div>
                         <div className="text-xs font-semibold text-gray-200 uppercase tracking-wider">
-                          Roleplay Memory Engine v4.0
+                          Roleplay Memory Engine (Alpha)
                         </div>
                         <p className="text-[11px] text-gray-400">
                           Knowledge isolation, episodic identity, geographic locks, voice rules, and optional Android ONNX ColBERT.
@@ -2706,7 +2706,7 @@ export function SettingsModal(props: SettingsModalProps) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <label className="flex items-center justify-between gap-2 bg-[#24131d] border border-[#4d283c] rounded-lg px-3 py-2 cursor-pointer">
-                      <span className="text-xs text-gray-200">Enable v4.0 Layer</span>
+                      <span className="text-xs text-gray-200">Enable memory layer</span>
                       <input
                         type="checkbox"
                         checked={settings.enableMemoryV4 !== false}
