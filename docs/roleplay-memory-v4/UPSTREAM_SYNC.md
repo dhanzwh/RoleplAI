@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream TypeScript implementation checkpoint: `6334f53873535b4ac351e735b63f37c9c2d387ca`.
+- Synced upstream TypeScript implementation checkpoint: `0c5b07501bbb48fd43872c23da361d5098d58b0f`.
 - Sync date: 2026-12-31
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
@@ -13,7 +13,7 @@ RoleplAI vendors TypeScript source because its server and host adapter import th
 
 ## Changes included in this synchronization
 
-The 52 TypeScript files under `src/lib/memoryV4/` are byte-identical to their canonical root-level counterparts in `roleplay-memory-engine/main`.
+The 54 TypeScript files under `src/lib/memoryV4/` are byte-identical to their canonical root-level counterparts in `roleplay-memory-engine/main`.
 
 The most recent implementation changes include:
 
@@ -30,6 +30,11 @@ The most recent implementation changes include:
 - `contextAssemblyRegression.test.ts`: shared regression for consolidation-cache invalidation, source/provenance retention, snapshot restoration, episode result limits, review/knowledge gates, detached values, exact score/matched-field stability, and same-ID episode replacement invalidation.
 
 The app-only host adapter, Express routes, native Android integration, legacy fallback, and persisted snapshot schema v6 were not overwritten. No campaign corpus, chat history, semantic model weights, or private data was added.
+
+- `lorebookStructure.ts`: every imported lorebook chunk is deterministically classified and enriched with explicit date, time, location, labelled participants, field names, and typed retrieval tags. Source prose is preserved unchanged and missing values remain missing.
+- `lorebookStructure.test.ts`: covers Indonesian event headers, normalized dates, labelled location/participants, missing metadata, deterministic search text, and source preservation.
+- App host adapter: dated `[Event dd/mm/yyyy hh:mm:ss]` headers are split into independent chunks so adjacent scenes do not share participant/location metadata. A read-only preview endpoint and Settings UI inspector expose entry/category/date/location/participant coverage before synchronization.
+- Structured tags feed the existing BM25F lexical index; no retrieval ranking weights or snapshot schema were changed. No private campaign corpus was committed.
 
 ## Semantic sidecar lifecycle safety
 
@@ -60,7 +65,7 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 
 ## Latest synchronization checkpoint
 
-- Canonical engine source checkpoint: `6334f53873535b4ac351e735b63f37c9c2d387ca`.
+- Canonical engine source checkpoint: `0c5b07501bbb48fd43872c23da361d5098d58b0f`.
 - RoleplAI code sync checkpoint: `e18045a75848312ef1f951a0b7f604945c4a04ec`.
 - Synced files: `entityCatalog.ts`, `contextPlanner.ts`, and `contextAssemblyRegression.test.ts`; the app parity workflow verifies the complete vendored TypeScript set against engine `main`.
 - Engine CI [52946649394](https://github.com/dhanzwh/roleplay-memory-engine/actions/runs/52946649394) passed type-check, build, and full regression tests.
