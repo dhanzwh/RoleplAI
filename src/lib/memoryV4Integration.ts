@@ -37,6 +37,7 @@ import type { WorldEntityInput, WorldFactInput, WorldReviewStatus } from "./memo
 import type { KnowledgeEvent, KnowledgeEventInput, KnowledgeUtteranceInput } from "./memoryV4/knowledgeGraph";
 import type { MemoryIngestInput, MemoryRecord, MemoryReviewStatus } from "./memoryV4/memoryIntelligence";
 import type { StoryTimeAnchorInput } from "./memoryV4/relativeStoryTime";
+import type { StructuredLoreEntry } from "./memoryV4/lorebookStructure";
 import {
   RoleplayMemoryEngine,
   type LegacyMemoryEngineSnapshot,
@@ -770,6 +771,26 @@ export class MemoryV4HostManager {
     const state = this.getOrLoadSession(sessionId);
     return state.engine.list(filters?.sourceId).filter((record) => !filters?.reviewStatus || record.reviewStatus === filters.reviewStatus);
   }
+  /** Saves a human-reviewed metadata overlay while preserving the imported lorebook prose byte-for-byte. */
+  public updateLorebookEntryMetadata(
+    sessionId: string,
+    entryId: string,
+    patch: Partial<StructuredLoreEntry>,
+    reviewedBy = "user",
+  ): { record: MemoryRecord; backup: MemoryV4BackupEntry } {
+    const { safeId } = this.getSessionPaths(sessionId);
+    const state = this.getOrLoadSession(sessionId);
+    const existing = state.engine.get(entryId);
+    if (!existing || existing.sourceType !== "immutable-lorebook" || !existing.lorebookStructure) {
+      throw new Error("Unknown structured lorebook entry.");
+    }
+    const backup = this.createBackup(sessionId, "before-lorebook-metadata-edit");
+    const record = state.engine.updateLorebookStructure(entryId, patch, reviewedBy);
+    this.invalidateSemanticDocuments(safeId, state, [entryId]);
+    this.persistSnapshot(safeId, state.engine);
+    return { record, backup };
+  }
+
   /** Registers an accepted/candidate NPC identity profile for this campaign. */
   public registerNpcProfile(sessionId: string, profile: import("./memoryV4/npcProfile").NpcIdentityProfile) {
     const { safeId } = this.getSessionPaths(sessionId);
@@ -951,14 +972,15 @@ export class MemoryV4HostManager {
         const health = await this.nativeDenseBridge.health();
         if (health.embeddingGemmaInstalled) {
           const sourceRecords = state.engine.list().filter(record => record.sourceId.startsWith(`${IMMUTABLE_LOREBOOK_NAMESPACE}:`));
-          const missingRecords = sourceRecords.filter(record => !state.denseIndex.has(record.id)).slice(0, 12);
+          const denseRevisionFor = (record: MemoryRecord) => `${record.sourceRevision ?? ""}:meta:${record.lorebookStructure?.reviewedAt ?? 0}`;
+          const missingRecords = sourceRecords.filter(record => !state.denseIndex.has(record.id) || state.denseIndex.getSourceRevision(record.id) !== denseRevisionFor(record)).slice(0, 12);
           if (missingRecords.length > 0) {
             const adapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge, health.qwenRerankerInstalled ? this.nativeDenseBridge : undefined);
             const indexed = await adapter.indexDocuments(missingRecords.map(record => ({
               id: record.id,
               title: record.title,
               text: record.text,
-              sourceRevision: record.sourceRevision,
+              sourceRevision: denseRevisionFor(record),
             })));
             this.persistDenseIndex(this.getSessionPaths(input.sessionId).safeId, state.denseIndex);
             if (indexed.failed.length > 0) warnings.push(`Dense indexing skipped ${indexed.failed.length} lorebook entries: ${indexed.failed[0].message}`);
@@ -967,7 +989,7 @@ export class MemoryV4HostManager {
             id: record.id,
             title: record.title,
             text: record.text,
-            sourceRevision: record.sourceRevision,
+            sourceRevision: denseRevisionFor(record),
           }]));
           const allowedDocumentIds = state.engine.getEligibleMemoryIds(contextOptions);
           const adapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge, health.qwenRerankerInstalled ? this.nativeDenseBridge : undefined);
