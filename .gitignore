@@ -19,3 +19,6 @@ android-app/node-mobile/
 
 # Optional, locally staged offline model-pack assets (large files)
 android-app/app/src/main/assets/models/
+
+# Downloaded model payloads for local validation; never commit weights
+android-app/model-payload/
