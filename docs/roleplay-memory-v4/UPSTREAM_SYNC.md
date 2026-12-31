@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream TypeScript implementation checkpoint: `9f2b16f9de058260d5adea27f2abe3ac3223d651` (engine main also contains later CJS retrieval-quality tests and docs)
+- Synced upstream TypeScript implementation checkpoint: `c33f9284939203b0f69203296f422fbdc0f57af1`.
 - Sync date: 2026-12-30
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
@@ -21,7 +21,7 @@ The most recent implementation changes include:
 - `roleplayMemoryEngine.ts`: uses the reverse source lookup for source-scoped listing and removal.
 - `episodicMemory.ts`: maintains a derived `memory ID → episode IDs` reverse lookup so detaching replaced/deleted memory records visits only affected episodes. Event replacement, shared links, and snapshot restoration are covered.
 - `entityCatalog.ts`: character records support typed, identity-linked `relationshipFacts` that distinguish biological parentage from co-resident household roles and can carry `knownByCharacterIds` knowledge boundaries. The lorebook parser links explicit Indonesian/English biological mother/child statements bidirectionally, retains explicit told/understands cues, and separately extracts positive co-residence links while excluding names in negated clauses. Co-residence never implies biological parentage.
-- `contextPlanner.ts`: canonical personal names are explicitly the default for ordinary reference and familiar direct address; role/title labels are descriptors, not repetitive stock vocatives. Indonesian `Mas` and `Abang` are kinship/honorific terms rather than given names. Typed family relationships are rendered distinctly, biological parents are not replaced by aunt/courtesy titles, and relationship facts are filtered by NPC knowledge when strict perspective mode is active.
+- `contextPlanner.ts`: canonical personal names are explicitly the default for ordinary reference and familiar direct address; role/title labels are descriptors, not repetitive stock vocatives. Indonesian `Mas` and `Abang` are kinship/honorific terms rather than given names. Typed family relationships are rendered distinctly, biological parents are not replaced by aunt/courtesy titles, children receive direct maternal/paternal address guidance, step-parent bonds remain meaningful without being mislabeled as biological, and relationship facts are filtered by NPC knowledge when strict perspective mode is active.
 - `contextAssemblyRegression.test.ts`: adds canonical-name prompt guidance, Indonesian kinship-address, and episode reverse-link restoration regressions. Engine CJS regressions also cover parentage parsing, child awareness, non-biological co-resident caregivers, and relationship-knowledge isolation.
 
 - `roleplayMemoryEngine.ts`: revision-scoped exact-duplicate consolidation data now caches the duplicate-member and cluster-provenance lookup maps used by context assembly. Public `consolidate()` still returns detached copies.
