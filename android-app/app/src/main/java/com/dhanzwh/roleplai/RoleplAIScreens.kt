@@ -519,7 +519,7 @@ private fun SettingsScreen(settings: AppSettings, state: RoleplayUiState, onSave
 
         HorizontalDivider()
         Text("Roleplay engine", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        SettingToggle("Memory Engine v4", "Temporal facts, NPC knowledge, relationships and recall", memoryV4) { memoryV4 = it }
+        SettingToggle("Memory Engine (Alpha)", "Temporal facts, NPC knowledge, relationships and recall", memoryV4) { memoryV4 = it }
         SettingToggle("Thinking output", "Allow supported models to return reasoning metadata", thinking) { thinking = it }
         SettingToggle("Auto-summarize", "Create compact lorebook memory from new replies", autoSummary) { autoSummary = it }
         OutlinedTextField(
