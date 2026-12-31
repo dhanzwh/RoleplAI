@@ -993,18 +993,29 @@ export class MemoryV4HostManager {
             sourceRevision: denseRevisionFor(record),
           }]));
           const allowedDocumentIds = state.engine.getEligibleMemoryIds(contextOptions);
-          const adapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge, health.qwenRerankerInstalled ? this.nativeDenseBridge : undefined);
           if (state.denseIndex.size > 0) {
-            const hits = await adapter.search(input.query, documents, {
-              allowedDocumentIds,
-              candidateLimit: 24,
-              resultLimit: 16,
-            });
+            const searchOptions = { allowedDocumentIds, candidateLimit: 12, resultLimit: 8 };
+            let hits;
+            if (health.qwenRerankerInstalled) {
+              try {
+                const rerankedAdapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge, this.nativeDenseBridge);
+                hits = await rerankedAdapter.search(input.query, documents, searchOptions);
+                retrievalMode = "embeddinggemma-qwen-hybrid";
+              } catch (rerankerError) {
+                warnings.push(`Qwen reranking failed; dense-only recall used. ${rerankerError instanceof Error ? rerankerError.message : String(rerankerError)}`);
+                const denseOnlyAdapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge);
+                hits = await denseOnlyAdapter.search(input.query, documents, searchOptions);
+                retrievalMode = "embeddinggemma-dense";
+              }
+            } else {
+              const denseOnlyAdapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge);
+              hits = await denseOnlyAdapter.search(input.query, documents, searchOptions);
+              retrievalMode = "embeddinggemma-dense";
+            }
             contextOptions.externalSemanticHits = hits.map(hit => ({
               id: hit.id,
               score: hit.rerankerScore ?? hit.cosineScore,
             }));
-            retrievalMode = health.qwenRerankerInstalled ? "embeddinggemma-qwen-hybrid" : "embeddinggemma-dense";
           }
           if (missingRecords.length > 0) warnings.push(`EmbeddingGemma is indexing lorebook entries in small batches (${state.denseIndex.size}/${sourceRecords.length} indexed).`);
         } else {
