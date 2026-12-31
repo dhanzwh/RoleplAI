@@ -239,14 +239,14 @@ export function splitImmutableLorebookIntoChunks(rawLorebook: string): Chunk[] {
     // Event headers are hard entry boundaries. Keep each dated occurrence as
     // its own source-backed chunk so participants, place and time metadata can
     // be extracted independently instead of being blended across adjacent scenes.
-    const eventMarkers = [...body.matchAll(/^\\s*(?:[-*]\\s*)?\\[Event\\s+\\d{1,2}[/-]\\d{1,2}[/-]\\d{4}[^\\]]*\\]\\s*:/gim)];
+    const eventMarkers = [...body.matchAll(/^\s*(?:[-*]\s*)?\[Event\s+\d{1,2}[/-]\d{1,2}[/-]\d{4}[^\]]*\]\s*:/gim)];
     if (eventMarkers.length > 0) {
       for (let i = 0; i < eventMarkers.length; i++) {
         const start = i === 0 ? 0 : (eventMarkers[i].index ?? 0);
         const end = i + 1 < eventMarkers.length ? (eventMarkers[i + 1].index ?? body.length) : body.length;
         const entryText = body.slice(start, end).trim();
         if (!entryText) continue;
-        const markerLabel = eventMarkers[i][0].replace(/^\\s*[-*]\\s*/, "").replace(/\\s*:\\s*$/, "").slice(0, 72);
+        const markerLabel = eventMarkers[i][0].replace(/^\s*[-*]\s*/, "").replace(/\s*:\s*$/, "").slice(0, 72);
         sections.push({
           title: eventMarkers.length === 1 ? currentTitle : `${currentTitle} | ${markerLabel}`,
           bodyLines: [entryText],
