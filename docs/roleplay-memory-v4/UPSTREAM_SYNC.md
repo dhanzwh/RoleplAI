@@ -65,7 +65,7 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 - Synced files: `entityCatalog.ts`, `contextPlanner.ts`, and `contextAssemblyRegression.test.ts`; the app parity workflow verifies the complete vendored TypeScript set against engine `main`.
 - Engine CI and app CI / Android APK workflows are running for this synchronization; update this section with their final results after completion.
 
-## Final verified synchronization checkpoint
+## Previous verified synchronization checkpoint (2026-12-31)
 
 - Canonical engine implementation checkpoint synchronized: `b87ba72e60afdf2937930826569e17cd62e87604`.
 - Current RoleplAI code sync checkpoint: `a4bcf2975f31a20672656a998b34a7b7cfddecaf`.
