@@ -2,6 +2,7 @@ import express from "express";
 import http from "http";
 import path from "path";
 import crypto from "crypto";
+import { normalizeCharacterAddressing } from "./src/lib/characterAddressing";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import dotenv from "dotenv";
 import fs from "fs";
@@ -2913,6 +2914,7 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
 
         let hasOutput = false;
         let isInThinkTag = false;
+        let openRouterAccumulatedText = "";
 
         const handleContentChunk = (rawText: string) => {
           let text = rawText;
@@ -2923,12 +2925,14 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
                 const before = text.substring(0, startIdx);
                 if (before) {
                   hasOutput = true;
+                  openRouterAccumulatedText += before;
                   res.write(JSON.stringify({ type: "text", text: before }) + "\n");
                 }
                 isInThinkTag = true;
                 text = text.substring(startIdx + 7);
               } else {
                 hasOutput = true;
+                openRouterAccumulatedText += text;
                 res.write(JSON.stringify({ type: "text", text }) + "\n");
                 break;
               }
@@ -3015,6 +3019,12 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
             reader.on('end', resolve);
             reader.on('error', reject);
           });
+        }
+
+        const normalizedOpenRouterText = normalizeCharacterAddressing(openRouterAccumulatedText);
+        if (normalizedOpenRouterText !== openRouterAccumulatedText) {
+          openRouterAccumulatedText = normalizedOpenRouterText;
+          res.write(JSON.stringify({ type: "replace_text", text: normalizedOpenRouterText }) + "\n");
         }
 
         if (!hasOutput) {
@@ -3790,6 +3800,13 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
             }) + "\n");
           }
         }
+      }
+
+      // Deterministic post-generation correction: honorifics are alternatives, never stacked.
+      const normalizedAddressingText = normalizeCharacterAddressing(accumulatedText);
+      if (normalizedAddressingText !== accumulatedText) {
+        accumulatedText = normalizedAddressingText;
+        res.write(JSON.stringify({ type: "replace_text", text: normalizedAddressingText }) + "\n");
       }
 
       // 3. TRUNCATION & MAX_TOKENS WARNING:
