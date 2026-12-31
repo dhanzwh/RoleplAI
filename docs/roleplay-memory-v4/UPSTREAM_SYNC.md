@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream TypeScript implementation checkpoint: `56f136c3bba303f5b350e1f62be7078399fdf3c2` (engine main also contains later CJS retrieval-quality tests and docs)
+- Synced upstream TypeScript implementation checkpoint: `b9e8f3a85991140a446e1724b0addfa41852135a` (engine main also contains later CJS retrieval-quality tests and docs)
 - Sync date: 2026-12-30
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
@@ -20,8 +20,9 @@ The most recent implementation changes include:
 - `incrementalMemoryIndex.ts`: maintains a derived `sourceId → memory IDs` reverse lookup and `listRecordsBySourcePrefix()` so source-scoped operations and lorebook namespace refresh visit matching source buckets rather than scanning every memory. Source ownership moves and snapshot restoration rebuild the lookup correctly.
 - `roleplayMemoryEngine.ts`: uses the reverse source lookup for source-scoped listing and removal.
 - `episodicMemory.ts`: maintains a derived `memory ID → episode IDs` reverse lookup so detaching replaced/deleted memory records visits only affected episodes. Event replacement, shared links, and snapshot restoration are covered.
-- `contextPlanner.ts`: canonical personal names are explicitly the default for ordinary reference and familiar direct address; role/title labels are descriptors, not repetitive stock vocatives. Role/title phrases also act as weaker profile-activation cues. Indonesian `Mas` and `Abang` are treated as kinship/honorific address terms rather than given names, standalone honorific aliases are excluded, and optional `addressing` metadata preserves speaker-specific forms without stacking synonymous terms.
-- `contextAssemblyRegression.test.ts`: adds canonical-name prompt guidance, Indonesian kinship-address, and episode reverse-link restoration regressions.
+- `entityCatalog.ts`: character records support typed, identity-linked `relationshipFacts` that distinguish biological parentage from co-resident household roles and can carry `knownByCharacterIds` knowledge boundaries. The lorebook parser links explicit Indonesian/English biological mother/child statements bidirectionally and retains explicit told/understands cues.
+- `contextPlanner.ts`: canonical personal names are explicitly the default for ordinary reference and familiar direct address; role/title labels are descriptors, not repetitive stock vocatives. Indonesian `Mas` and `Abang` are kinship/honorific terms rather than given names. Typed family relationships are rendered distinctly, biological parents are not replaced by aunt/courtesy titles, and relationship facts are filtered by NPC knowledge when strict perspective mode is active.
+- `contextAssemblyRegression.test.ts`: adds canonical-name prompt guidance, Indonesian kinship-address, and episode reverse-link restoration regressions. Engine CJS regressions also cover parentage parsing, child awareness, non-biological co-resident caregivers, and relationship-knowledge isolation.
 
 - `roleplayMemoryEngine.ts`: revision-scoped exact-duplicate consolidation data now caches the duplicate-member and cluster-provenance lookup maps used by context assembly. Public `consolidate()` still returns detached copies.
 - `episodicMemory.ts`: episode search prepares normalized query text/tokens once per scan, uses a shared token Set for field-overlap membership, and clones only the bounded sorted result set. A WeakMap keyed by private immutable-by-replacement episode records caches normalized field phrases/tokens; same-ID event replacement receives a fresh cache entry. The raw query remains available for the explicit participant-ID check, and returned episodes remain detached.
@@ -59,11 +60,11 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 
 ## Final verified synchronization checkpoint
 
-- Canonical engine implementation checkpoint synchronized: `94a892196c549e80ac0862df78f8a43cf45bae74`.
-- Current RoleplAI code sync checkpoint: `ceedec1b681468e9dd7dd338854e120ff525f1ee`.
+- Canonical engine implementation checkpoint synchronized: `b9e8f3a85991140a446e1724b0addfa41852135a`.
+- Current RoleplAI code sync checkpoint: `c7f00733caeb143abdd001228a0d67aef0f7cb0a`.
 - Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only the package-level `index.ts` barrel is intentionally excluded.
-- Latest app CI [52760702919](https://github.com/dhanzwh/RoleplAI/actions/runs/52760702919) passed live upstream parity, type-check, deterministic Memory V4 regressions, and the production web build.
-- Android APK workflow [52760702824](https://github.com/dhanzwh/RoleplAI/actions/runs/52760702824) is building the final scene-triggered address rule; verify its final artifact before claiming a new APK build.
+- Latest app CI [52942777578](https://github.com/dhanzwh/RoleplAI/actions/runs/52942777578) passed live upstream parity, type-check, deterministic Memory V4 regressions, and the production web build.
+- Android APK [52942777601](https://github.com/dhanzwh/RoleplAI/actions/runs/52942777601) completed successfully and uploaded `RoleplAI-Android-arm64` artifact ID `18320164549` (49,050,698 bytes).
 - No user data or model weights were included. Snapshot schema remains v6.
 
 ## Benchmark evidence and limitations
