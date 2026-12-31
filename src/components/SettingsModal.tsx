@@ -146,6 +146,7 @@ export function SettingsModal(props: SettingsModalProps) {
   const [memoryV4Status, setMemoryV4Status] = useState<any>(null);
   const [isLoadingV4, setIsLoadingV4] = useState<boolean>(false);
   const [memoryV4Message, setMemoryV4Message] = useState<string | null>(null);
+  const [lorebookStructurePreview, setLorebookStructurePreview] = useState<any>(null);
 
   const getActiveV4SessionId = () => activeSessionId || "default";
 
@@ -190,6 +191,31 @@ export function SettingsModal(props: SettingsModalProps) {
       } else {
         setMemoryV4Message(data.error || "Read-only sync failed.");
       }
+    } catch (err: any) {
+      setMemoryV4Message(err?.message || String(err));
+    } finally {
+      setIsLoadingV4(false);
+    }
+  };
+
+  const previewMemoryV4Structure = async () => {
+    const activeSession = sessions.find((s: any) => s.id === activeSessionId);
+    const rawLorebook = activeSession?.lorebook || "";
+    if (!rawLorebook.trim()) {
+      setMemoryV4Message("Lorebook aktif masih kosong.");
+      return;
+    }
+    setIsLoadingV4(true);
+    try {
+      const res = await fetch(`/api/memory-v4/${encodeURIComponent(getActiveV4SessionId())}/lorebook/preview`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lorebook: rawLorebook }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Lorebook analysis failed.");
+      setLorebookStructurePreview(data);
+      setMemoryV4Message(`Analisis selesai: ${data.summary.entries} entry terdeteksi. Sumber asli tidak diubah.`);
     } catch (err: any) {
       setMemoryV4Message(err?.message || String(err));
     } finally {
@@ -2726,6 +2752,15 @@ export function SettingsModal(props: SettingsModalProps) {
                     </button>
                     <button
                       type="button"
+                      onClick={previewMemoryV4Structure}
+                      disabled={isLoadingV4}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#24131d] hover:bg-[#2f1826] border border-[#4d283c] text-gray-200 rounded-lg text-xs font-medium cursor-pointer"
+                    >
+                      <Database size={13} />
+                      <span>Analyze Lorebook Structure</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={backupMemoryV4}
                       disabled={isLoadingV4}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-[#24131d] hover:bg-[#2f1826] border border-[#4d283c] text-gray-200 rounded-lg text-xs font-medium cursor-pointer"
@@ -2743,6 +2778,39 @@ export function SettingsModal(props: SettingsModalProps) {
                       <span>Rollback Latest</span>
                     </button>
                   </div>
+
+                  {lorebookStructurePreview?.summary && (
+                    <div className="space-y-3 bg-[#24131d] border border-[#4d283c] rounded-lg p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="text-xs text-gray-100">Structured Lorebook Preview</strong>
+                        <span className="text-[10px] text-gray-400">Read-only analysis · source unchanged</span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                        <div className="rounded-md bg-black/20 p-2"><div className="text-gray-400">Entries</div><strong className="text-white text-base">{lorebookStructurePreview.summary.entries}</strong></div>
+                        <div className="rounded-md bg-black/20 p-2"><div className="text-gray-400">Dates</div><strong className="text-white text-base">{lorebookStructurePreview.summary.withDate}</strong></div>
+                        <div className="rounded-md bg-black/20 p-2"><div className="text-gray-400">Locations</div><strong className="text-white text-base">{lorebookStructurePreview.summary.withLocation}</strong></div>
+                        <div className="rounded-md bg-black/20 p-2"><div className="text-gray-400">Participants</div><strong className="text-white text-base">{lorebookStructurePreview.summary.withParticipants}</strong></div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {Object.entries(lorebookStructurePreview.summary.categoryCounts || {}).map(([category, count]) => (
+                          <span key={category} className="text-[10px] rounded-full px-2 py-1 bg-pink-950/50 border border-pink-800/40 text-pink-200">{category}: {String(count)}</span>
+                        ))}
+                      </div>
+                      <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                        {(lorebookStructurePreview.samples || []).slice(0, 12).map((entry: any, index: number) => (
+                          <div key={`${entry.title}-${index}`} className="rounded-md border border-[#4d283c]/70 bg-black/15 p-2 text-[10px]">
+                            <div className="flex flex-wrap gap-2 items-center">
+                              <strong className="text-gray-100">{entry.title}</strong>
+                              <span className="text-pink-300">{entry.category}</span>
+                              {entry.date && <span className="text-gray-400">{entry.date} {entry.time || ""}</span>}
+                            </div>
+                            {entry.location && <div className="text-gray-300 mt-1">Place: {entry.location}</div>}
+                            {entry.participants?.length > 0 && <div className="text-gray-400 mt-1">People: {entry.participants.join(", ")}</div>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {memoryV4Message && (
                     <div className="text-[11px] text-emerald-300 bg-emerald-950/30 border border-emerald-700/40 rounded-lg px-3 py-2">
