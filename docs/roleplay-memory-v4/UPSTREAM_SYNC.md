@@ -64,7 +64,7 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 - Current RoleplAI code sync checkpoint: `a4bcf2975f31a20672656a998b34a7b7cfddecaf`.
 - Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only the package-level `index.ts` barrel is intentionally excluded.
 - Latest app CI [52944397383](https://github.com/dhanzwh/RoleplAI/actions/runs/52944397383) passed live upstream parity, type-check, deterministic Memory V4 regressions, and the production web build.
-- Android APK workflow [52944397437](https://github.com/dhanzwh/RoleplAI/actions/runs/52944397437) is building the current blended-family relationship sync; verify artifact upload before claiming a new APK build.
+- Android APK [52944397437](https://github.com/dhanzwh/RoleplAI/actions/runs/52944397437) completed successfully and uploaded `RoleplAI-Android-arm64` artifact ID `18320354219` (49,052,331 bytes).
 - No user data or model weights were included. Snapshot schema remains v6.
 
 ## Benchmark evidence and limitations
