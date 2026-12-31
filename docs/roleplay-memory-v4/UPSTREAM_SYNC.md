@@ -13,7 +13,7 @@ RoleplAI vendors TypeScript source because its server and host adapter import th
 
 ## Changes included in this synchronization
 
-The 54 TypeScript files under `src/lib/memoryV4/` are byte-identical to their canonical root-level counterparts in `roleplay-memory-engine/main`.
+The all canonical TypeScript implementation and regression-test files under `src/lib/memoryV4/` are byte-identical to their canonical root-level counterparts in `roleplay-memory-engine/main`.
 
 The most recent implementation changes include:
 
@@ -99,3 +99,15 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 4. Run parity, type-check, deterministic Memory V4 tests, web build, and Android packaging CI when relevant.
 5. Update this file and the app changelog with the exact canonical engine commit.
 6. Keep private lorebooks, session snapshots, chat histories, credentials, and semantic-model weights out of Git.
+
+
+## Alpha channel: on-device dense retrieval and lorebook review
+
+- Package identity is `0.1.0-alpha.1`; Android pre-release tags use `android-alpha-*`. User-facing engine labels say Alpha. The `memory-v4` route and storage names remain compatibility namespaces.
+- Canonical engine now exports `DenseSemanticIndex`, `OnDeviceDenseRetrieval`, and `createAndroidNativeModelBridge`. Dense sidecars serialize separately and use EmbeddingGemma's query/document task prefixes. External dense candidates are fused by the core engine only after its own knowledge visibility and geography gates.
+- The app's `memoryV4Integration.ts` connects the Node/TypeScript engine to an Android loopback inference service. It incrementally embeds 12 missing/changed immutable lorebook records per turn, persists a separate dense vector sidecar, and reranks a shortlist with Qwen when that model is installed. BM25F/ColBERT remain fallback paths.
+- Android native runtime: LiteRT-LM 0.21.0 for EmbeddingGemma 2 Text 270M; LiteRT 2.5.0 CompiledModel for Qwen3-Reranker-0.6B. Models are user-triggered downloads into app-private storage, SHA-256 verified, and not part of the default APK or Git repository. The local payload script is `scripts/fetch-ondevice-models.sh`; downloaded weights live in a git-ignored directory.
+- Android toolchain was upgraded to AGP 9.5.3, Gradle 9.8.1, Kotlin 2.4.0 built-in support, Java 21, and compile/target SDK 36 to support the current LiteRT-LM bytecode.
+- Lorebook browser now supports editing derived title/category/date/time/location/participants/fields/tags. Every edit creates a rollback backup, sets reviewer metadata, updates lexical tags, invalidates dense/ColBERT sidecars, and preserves original source text.
+- Verification: engine CI run `52998503788` passed; app CI run `52998564256` passed. Android APK run is still in progress at this checkpoint; do not claim a downloadable APK until artifact upload succeeds.
+- Next engine tasks remain canonical entity/alias resolution, relationship and episode extraction, legacy lorebook reprocessing, and labelled retrieval evaluation before ranking-weight changes.
