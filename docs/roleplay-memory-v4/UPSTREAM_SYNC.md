@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream TypeScript implementation checkpoint: `b9e8f3a85991140a446e1724b0addfa41852135a` (engine main also contains later CJS retrieval-quality tests and docs)
+- Synced upstream TypeScript implementation checkpoint: `c6fa9c2dc47a5b9b08cf51d0cc29aa1d87769e24` (engine main also contains later CJS retrieval-quality tests and docs)
 - Sync date: 2026-12-30
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
@@ -20,7 +20,7 @@ The most recent implementation changes include:
 - `incrementalMemoryIndex.ts`: maintains a derived `sourceId → memory IDs` reverse lookup and `listRecordsBySourcePrefix()` so source-scoped operations and lorebook namespace refresh visit matching source buckets rather than scanning every memory. Source ownership moves and snapshot restoration rebuild the lookup correctly.
 - `roleplayMemoryEngine.ts`: uses the reverse source lookup for source-scoped listing and removal.
 - `episodicMemory.ts`: maintains a derived `memory ID → episode IDs` reverse lookup so detaching replaced/deleted memory records visits only affected episodes. Event replacement, shared links, and snapshot restoration are covered.
-- `entityCatalog.ts`: character records support typed, identity-linked `relationshipFacts` that distinguish biological parentage from co-resident household roles and can carry `knownByCharacterIds` knowledge boundaries. The lorebook parser links explicit Indonesian/English biological mother/child statements bidirectionally and retains explicit told/understands cues.
+- `entityCatalog.ts`: character records support typed, identity-linked `relationshipFacts` that distinguish biological parentage from co-resident household roles and can carry `knownByCharacterIds` knowledge boundaries. The lorebook parser links explicit Indonesian/English biological mother/child statements bidirectionally, retains explicit told/understands cues, and separately extracts positive co-residence links while excluding names in negated clauses. Co-residence never implies biological parentage.
 - `contextPlanner.ts`: canonical personal names are explicitly the default for ordinary reference and familiar direct address; role/title labels are descriptors, not repetitive stock vocatives. Indonesian `Mas` and `Abang` are kinship/honorific terms rather than given names. Typed family relationships are rendered distinctly, biological parents are not replaced by aunt/courtesy titles, and relationship facts are filtered by NPC knowledge when strict perspective mode is active.
 - `contextAssemblyRegression.test.ts`: adds canonical-name prompt guidance, Indonesian kinship-address, and episode reverse-link restoration regressions. Engine CJS regressions also cover parentage parsing, child awareness, non-biological co-resident caregivers, and relationship-knowledge isolation.
 
@@ -60,11 +60,11 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 
 ## Final verified synchronization checkpoint
 
-- Canonical engine implementation checkpoint synchronized: `b9e8f3a85991140a446e1724b0addfa41852135a`.
-- Current RoleplAI code sync checkpoint: `c7f00733caeb143abdd001228a0d67aef0f7cb0a`.
+- Canonical engine implementation checkpoint synchronized: `c6fa9c2dc47a5b9b08cf51d0cc29aa1d87769e24`.
+- Current RoleplAI code sync checkpoint: `52f7898ebf49229ae1300bfe86aac144928ea388`.
 - Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only the package-level `index.ts` barrel is intentionally excluded.
-- Latest app CI [52942777578](https://github.com/dhanzwh/RoleplAI/actions/runs/52942777578) passed live upstream parity, type-check, deterministic Memory V4 regressions, and the production web build.
-- Android APK [52942777601](https://github.com/dhanzwh/RoleplAI/actions/runs/52942777601) completed successfully and uploaded `RoleplAI-Android-arm64` artifact ID `18320164549` (49,050,698 bytes).
+- Latest app CI [52943360245](https://github.com/dhanzwh/RoleplAI/actions/runs/52943360245) passed live upstream parity, type-check, deterministic Memory V4 regressions, and the production web build.
+- Android APK workflow [52943360319](https://github.com/dhanzwh/RoleplAI/actions/runs/52943360319) is building the final co-residence parser sync; verify its final artifact before claiming a new APK build.
 - No user data or model weights were included. Snapshot schema remains v6.
 
 ## Benchmark evidence and limitations
