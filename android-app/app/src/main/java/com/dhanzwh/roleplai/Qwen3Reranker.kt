@@ -15,7 +15,7 @@ class Qwen3Reranker(modelDirectory: File) : Closeable {
         private const val SEQUENCE_LENGTH = 256
         private const val HIDDEN_SIZE = 1024
         private const val PAD_TOKEN = 151643
-        private const val DEFAULT_INSTRUCTION = "Given a web search query, retrieve relevant passages that answer the query"
+        private const val DEFAULT_INSTRUCTION = "Given a roleplay memory query, retrieve lorebook entries containing relevant story facts, character relationships, events, and continuity details"
         private val PREFIX_IDS = intArrayOf(151644,8948,198,60256,3425,279,11789,20027,279,8502,3118,389,279,11361,323,279,758,1235,3897,13,7036,429,279,4226,646,1172,387,330,9693,1,476,330,2152,3263,151645,198,151644,872,198)
         private val SUFFIX_IDS = intArrayOf(151645,198,151644,77091,198,151667,271,151668,271)
     }
