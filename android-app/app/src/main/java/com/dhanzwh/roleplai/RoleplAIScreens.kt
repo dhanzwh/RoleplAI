@@ -121,7 +121,7 @@ fun RoleplAIApp(viewModel: RoleplAIViewModel, onImportCharacter: () -> Unit) {
             when (selectedTab) {
                 AppTab.CHAT -> ChatScreen(state, viewModel)
                 AppTab.MEMORY -> MemoryScreen(state, viewModel)
-                AppTab.SETTINGS -> SettingsScreen(state.settings, viewModel::saveSettings)
+                AppTab.SETTINGS -> SettingsScreen(state.settings, state, viewModel::saveSettings, viewModel::downloadEmbeddingGemma, viewModel::downloadQwenReranker)
             }
         }
     }
@@ -447,7 +447,7 @@ private fun EmptyPanel(title: String, description: String, action: (@Composable 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScreen(settings: AppSettings, onSave: (AppSettings) -> Unit) {
+private fun SettingsScreen(settings: AppSettings, state: RoleplayUiState, onSave: (AppSettings) -> Unit, onDownloadEmbeddingGemma: () -> Unit, onDownloadQwenReranker: () -> Unit) {
     var provider by remember(settings) { mutableStateOf(settings.apiProvider) }
     var apiKey by remember(settings) { mutableStateOf(settings.apiKey) }
     var openRouterKey by remember(settings) { mutableStateOf(settings.openRouterApiKey) }
@@ -526,6 +526,32 @@ private fun SettingsScreen(settings: AppSettings, onSave: (AppSettings) -> Unit)
             value = embeddingModel, onValueChange = { embeddingModel = it },
             label = { Text("Gemini embedding model") }, modifier = Modifier.fillMaxWidth(), singleLine = true
         )
+
+        HorizontalDivider()
+        Text("On-device memory models", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Optional local retrieval. Models are downloaded only when you request them and stored in private app storage. BM25F remains available without either model.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Card {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("EmbeddingGemma 2 Text 270M", fontWeight = FontWeight.SemiBold)
+                Text("About 165 MB • multilingual dense embeddings • LiteRT-LM", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (state.embeddingGemmaInstalled) "Installed and verified" else "Not installed", color = if (state.embeddingGemmaInstalled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                OutlinedButton(onClick = onDownloadEmbeddingGemma, enabled = !state.isDownloadingModels && !state.embeddingGemmaInstalled, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (state.embeddingGemmaInstalled) "Installed" else "Download EmbeddingGemma")
+                }
+            }
+        }
+        Card {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Qwen3-Reranker-0.6B", fontWeight = FontWeight.SemiBold)
+                Text("About 1.2 GB • cross-encoder reranking • LiteRT CompiledModel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (state.qwenRerankerInstalled) "Installed and verified" else "Not installed", color = if (state.qwenRerankerInstalled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                OutlinedButton(onClick = onDownloadQwenReranker, enabled = !state.isDownloadingModels && !state.qwenRerankerInstalled, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (state.qwenRerankerInstalled) "Installed" else "Download Qwen3 Reranker")
+                }
+            }
+        }
+        if (state.isDownloadingModels) LinearProgressIndicator(progress = { state.modelDownloadProgress / 100f }, modifier = Modifier.fillMaxWidth())
+        Text(state.modelDownloadStatus, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         HorizontalDivider()
         Text("Voice", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
