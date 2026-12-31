@@ -44,7 +44,13 @@ class OnDeviceModelFiles(context: Context) {
     private fun isValid(asset: ModelAsset): Boolean {
         val file = File(directory, asset.name)
         if (!file.isFile || file.length() < asset.minimumBytes) return false
-        return asset.sha256 == null || sha256(file).equals(asset.sha256, ignoreCase = true)
+        if (asset.sha256 == null) return true
+        val marker = File(directory, "${asset.name}.verified")
+        val expectedMarker = "${asset.sha256}|${file.length()}|${file.lastModified()}"
+        if (marker.isFile && marker.readText() == expectedMarker) return true
+        if (!sha256(file).equals(asset.sha256, ignoreCase = true)) return false
+        marker.writeText(expectedMarker)
+        return true
     }
 
     private fun download(assets: List<ModelAsset>, progress: (Int) -> Unit) {
@@ -77,7 +83,11 @@ class OnDeviceModelFiles(context: Context) {
                 check(part.length() >= asset.minimumBytes) { "Downloaded model ${asset.name} is truncated." }
                 if (asset.sha256 != null) check(sha256(part).equals(asset.sha256, true)) { "SHA-256 verification failed for ${asset.name}." }
                 if (asset.name == "vocab.json") check(part.inputStream().bufferedReader().use { it.readLine() }?.trimStart()?.startsWith("{") == true) { "Tokenizer vocabulary is not valid JSON." }
+                target.delete()
                 check(part.renameTo(target)) { "Could not atomically install ${asset.name}." }
+                if (asset.sha256 != null) {
+                    File(directory, "${asset.name}.verified").writeText("${asset.sha256}|${target.length()}|${target.lastModified()}")
+                }
                 completed += target.length()
                 progress((completed.coerceAtMost(total) * 100 / total).toInt())
             } finally { connection.disconnect(); part.delete() }
