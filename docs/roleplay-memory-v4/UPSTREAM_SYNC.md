@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream TypeScript implementation checkpoint: `bd5ab915de3a865530d98c5ffebdd4d76497ba7a`.
+- Synced upstream TypeScript implementation checkpoint: `05c739b36850ddd4b07a26086d917539d85dec45`.
 - Sync date: 2026-12-31
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
