@@ -6,10 +6,12 @@ plugins {
 }
 
 val roleplaiVersion = providers.gradleProperty("roleplaiVersion").orElse("0.1.0-alpha.1").get()
-val versionParts = Regex("""^(\d+)\.(\d+)\.(\d+).*""").matchEntire(roleplaiVersion)
-    ?: throw GradleException("Invalid RoleplAI Android version: $roleplaiVersion")
-val versionCodeValue = versionParts.groupValues[1].toInt() * 10000 +
-    versionParts.groupValues[2].toInt() * 100 + versionParts.groupValues[3].toInt()
+val versionParts = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-alpha\.(\d+))?$""").matchEntire(roleplaiVersion)
+    ?: throw GradleException("Invalid RoleplAI pre-release version: $roleplaiVersion")
+val versionCodeValue = versionParts.groupValues[1].toInt() * 1_000_000 +
+    versionParts.groupValues[2].toInt() * 10_000 +
+    versionParts.groupValues[3].toInt() * 100 +
+    (versionParts.groupValues[4].toIntOrNull() ?: 99)
 
 android {
     namespace = "com.dhanzwh.roleplai"
