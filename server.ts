@@ -960,7 +960,7 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
   });
 
   // =====================================================================
-  // ROLEPLAY MEMORY ENGINE v4.0 API ROUTES
+  // ROLEPLAY MEMORY ENGINE API ROUTES
   // Keeps derived snapshots, backups, and .rpmi semantic sidecars strictly
   // separate from the original immutable lorebook (`data/memory-v4/`).
   // =====================================================================
