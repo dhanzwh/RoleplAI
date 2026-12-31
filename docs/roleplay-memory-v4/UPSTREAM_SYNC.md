@@ -4,7 +4,7 @@
 
 - Canonical engine: https://github.com/dhanzwh/roleplay-memory-engine
 - Canonical branch: `main`
-- Synced upstream TypeScript implementation checkpoint: `c6fa9c2dc47a5b9b08cf51d0cc29aa1d87769e24` (engine main also contains later CJS retrieval-quality tests and docs)
+- Synced upstream TypeScript implementation checkpoint: `9f2b16f9de058260d5adea27f2abe3ac3223d651` (engine main also contains later CJS retrieval-quality tests and docs)
 - Sync date: 2026-12-30
 - App vendor directory: `src/lib/memoryV4/`
 - Host adapter: `src/lib/memoryV4Integration.ts`
@@ -60,11 +60,11 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 
 ## Final verified synchronization checkpoint
 
-- Canonical engine implementation checkpoint synchronized: `c6fa9c2dc47a5b9b08cf51d0cc29aa1d87769e24`.
-- Current RoleplAI code sync checkpoint: `52f7898ebf49229ae1300bfe86aac144928ea388`.
+- Canonical engine implementation checkpoint synchronized: `9f2b16f9de058260d5adea27f2abe3ac3223d651`.
+- Current RoleplAI code sync checkpoint: `acd02f31034347111f621acd0a1d4521c99069e5`.
 - Parity check: 52 of 52 vendored TypeScript implementation/test files match canonical root-level engine files. Only the package-level `index.ts` barrel is intentionally excluded.
-- Latest app CI [52943360245](https://github.com/dhanzwh/RoleplAI/actions/runs/52943360245) passed live upstream parity, type-check, deterministic Memory V4 regressions, and the production web build.
-- Android APK workflow [52943360319](https://github.com/dhanzwh/RoleplAI/actions/runs/52943360319) is building the final co-residence parser sync; verify its final artifact before claiming a new APK build.
+- Latest app CI [52943732608](https://github.com/dhanzwh/RoleplAI/actions/runs/52943732608) passed live upstream parity, type-check, deterministic Memory V4 regressions, and the production web build.
+- The last completed Android APK build [52943626998](https://github.com/dhanzwh/RoleplAI/actions/runs/52943626998) used the preceding app code checkpoint `54a4990c9434686956c3d18499998ba325577877`; it is not claimed as a build of the final prompt wording correction.
 - No user data or model weights were included. Snapshot schema remains v6.
 
 ## Benchmark evidence and limitations
