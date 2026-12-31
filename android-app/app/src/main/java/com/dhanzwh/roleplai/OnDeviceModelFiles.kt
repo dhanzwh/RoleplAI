@@ -31,7 +31,6 @@ object OnDeviceModelManifest {
 }
 
 class OnDeviceModelFiles(context: Context) {
-    private val context = context.applicationContext
     private val directory = File(context.filesDir, "on-device-models").apply { mkdirs() }
     fun embeddingPath() = File(directory, OnDeviceModelManifest.embeddingGemma.first().name)
     fun qwenModelDirectory() = directory
@@ -63,8 +62,7 @@ class OnDeviceModelFiles(context: Context) {
             val part = File(directory, "${asset.name}.part").apply { delete() }
             var connection: HttpURLConnection? = null
             try {
-                val bundled = runCatching { context.assets.open("models/${asset.name}") }.getOrNull()
-                val input = if (bundled != null) bundled else {
+                val input = run {
                     connection = (URL(asset.url).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 30_000; readTimeout = 120_000; instanceFollowRedirects = true
                         setRequestProperty("User-Agent", "RoleplAI-Android")
