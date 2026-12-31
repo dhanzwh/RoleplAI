@@ -135,7 +135,7 @@ Kronologi event pertama.
 - **Karakter Terlibat:** Dhanu Narendra, Nadia Sutanto.
 Kronologi event kedua.`;
   const chunks = splitImmutableLorebookIntoChunks(raw);
-  const eventChunks = chunks.filter(chunk => /\\[Event\\s+05\\/05\\/2026/.test(chunk.text));
+  const eventChunks = chunks.filter(chunk => chunk.text.includes('[Event 05/05/2026'));
   assert.equal(eventChunks.length, 2, 'each dated event marker creates its own independently searchable chunk');
   assert.match(eventChunks[0].text, /Retno Kusumaningrum/);
   assert.doesNotMatch(eventChunks[0].text, /Dhanu Narendra/);
