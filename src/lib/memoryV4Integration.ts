@@ -37,6 +37,7 @@ import type { WorldEntityInput, WorldFactInput, WorldReviewStatus } from "./memo
 import type { KnowledgeEvent, KnowledgeEventInput, KnowledgeUtteranceInput } from "./memoryV4/knowledgeGraph";
 import type { MemoryIngestInput, MemoryRecord, MemoryReviewStatus } from "./memoryV4/memoryIntelligence";
 import type { StoryTimeAnchorInput } from "./memoryV4/relativeStoryTime";
+import { buildStructuredLoreSearchText } from "./memoryV4/lorebookStructure";
 import type { StructuredLoreEntry } from "./memoryV4/lorebookStructure";
 import {
   RoleplayMemoryEngine,
@@ -979,7 +980,7 @@ export class MemoryV4HostManager {
             const indexed = await adapter.indexDocuments(missingRecords.map(record => ({
               id: record.id,
               title: record.title,
-              text: record.text,
+              text: record.lorebookStructure ? `${record.text}\n${buildStructuredLoreSearchText(record.lorebookStructure)}` : record.text,
               sourceRevision: denseRevisionFor(record),
             })));
             this.persistDenseIndex(this.getSessionPaths(input.sessionId).safeId, state.denseIndex);
@@ -988,7 +989,7 @@ export class MemoryV4HostManager {
           const documents = new Map(sourceRecords.map(record => [record.id, {
             id: record.id,
             title: record.title,
-            text: record.text,
+            text: record.lorebookStructure ? `${record.text}\n${buildStructuredLoreSearchText(record.lorebookStructure)}` : record.text,
             sourceRevision: denseRevisionFor(record),
           }]));
           const allowedDocumentIds = state.engine.getEligibleMemoryIds(contextOptions);
