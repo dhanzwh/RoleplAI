@@ -151,6 +151,8 @@ export function SettingsModal(props: SettingsModalProps) {
   const [lorebookEntriesTotal, setLorebookEntriesTotal] = useState<number>(0);
   const [lorebookEntriesQuery, setLorebookEntriesQuery] = useState<string>("");
   const [lorebookEntriesCategory, setLorebookEntriesCategory] = useState<string>("");
+  const [editingLorebookEntryId, setEditingLorebookEntryId] = useState<string | null>(null);
+  const [lorebookMetadataDraft, setLorebookMetadataDraft] = useState<any>(null);
 
   const getActiveV4SessionId = () => activeSessionId || "default";
 
@@ -237,6 +239,60 @@ export function SettingsModal(props: SettingsModalProps) {
       if (!res.ok || !data.success) throw new Error(data.error || "Failed to load structured lore entries.");
       setLorebookEntries(data.entries || []);
       setLorebookEntriesTotal(Number(data.total) || 0);
+    } catch (err: any) {
+      setMemoryV4Message(err?.message || String(err));
+    } finally {
+      setIsLoadingV4(false);
+    }
+  };
+
+
+  const beginLorebookMetadataEdit = (entry: any) => {
+    setEditingLorebookEntryId(entry.id);
+    setLorebookMetadataDraft({
+      title: entry.title || "",
+      category: entry.category || "general",
+      dateLabel: entry.dateLabel || "",
+      isoDate: entry.date || "",
+      timeLabel: entry.time || "",
+      location: entry.location || "",
+      participants: (entry.participants || []).join(", "),
+      fields: (entry.fields || []).map((field: any) => `${field.key}: ${field.value}`).join("\n"),
+      searchTags: (entry.searchTags || []).join(", "),
+    });
+  };
+
+  const saveLorebookMetadata = async (entryId: string) => {
+    if (!lorebookMetadataDraft) return;
+    const fields = String(lorebookMetadataDraft.fields || "").split(/\r?\n/).map((line: string) => {
+      const separator = line.indexOf(":");
+      return separator > 0 ? { key: line.slice(0, separator).trim(), value: line.slice(separator + 1).trim() } : null;
+    }).filter((field: any) => field && field.key && field.value);
+    setIsLoadingV4(true);
+    try {
+      const res = await fetch(`/api/memory-v4/${encodeURIComponent(getActiveV4SessionId())}/lorebook/entries/${encodeURIComponent(entryId)}/metadata`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          metadata: {
+            title: lorebookMetadataDraft.title,
+            category: lorebookMetadataDraft.category,
+            dateLabel: lorebookMetadataDraft.dateLabel || null,
+            isoDate: lorebookMetadataDraft.isoDate || null,
+            timeLabel: lorebookMetadataDraft.timeLabel || null,
+            location: lorebookMetadataDraft.location || null,
+            participants: String(lorebookMetadataDraft.participants || "").split(",").map((value: string) => value.trim()).filter(Boolean),
+            fields,
+            searchTags: String(lorebookMetadataDraft.searchTags || "").split(",").map((value: string) => value.trim()).filter(Boolean),
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Metadata update failed.");
+      setEditingLorebookEntryId(null);
+      setLorebookMetadataDraft(null);
+      setMemoryV4Message(`Metadata saved. Rollback backup: ${data.backupId}. Original lorebook text was not changed.`);
+      await loadStructuredLoreEntries();
     } catch (err: any) {
       setMemoryV4Message(err?.message || String(err));
     } finally {
@@ -2878,11 +2934,32 @@ export function SettingsModal(props: SettingsModalProps) {
                               <span className="ml-2 text-pink-300">{entry.category}</span>
                               {entry.date && <span className="ml-2 text-gray-400">{entry.date}</span>}
                             </summary>
-                            <div className="mt-2 space-y-1 text-[10px] text-gray-300">
+                            <div className="mt-2 space-y-2 text-[10px] text-gray-300">
                               {entry.location && <div>Place: {entry.location}</div>}
                               {entry.participants?.length > 0 && <div>Participants: {entry.participants.join(", ")}</div>}
                               {entry.fields?.slice(0, 8).map((field: any, index: number) => <div key={index}><span className="text-gray-500">{field.key}:</span> {field.value}</div>)}
-                              <div className="pt-1 text-gray-500 whitespace-pre-wrap break-words">{entry.sourceText?.slice(0, 1400)}</div>
+                              {entry.reviewedAt && <div className="text-emerald-300/80">Metadata reviewed {new Date(entry.reviewedAt).toLocaleString()} by {entry.reviewedBy || "user"}</div>}
+                              {editingLorebookEntryId === entry.id && lorebookMetadataDraft ? (
+                                <div className="space-y-2 rounded-lg border border-pink-500/30 bg-black/20 p-3">
+                                  <label className="block">Title<input value={lorebookMetadataDraft.title} onChange={e => setLorebookMetadataDraft((prev: any) => ({ ...prev, title: e.target.value }))} className="mt-1 w-full bg-black/30 border border-[#4d283c] rounded px-2 py-1.5 text-xs" /></label>
+                                  <label className="block">Category<select value={lorebookMetadataDraft.category} onChange={e => setLorebookMetadataDraft((prev: any) => ({ ...prev, category: e.target.value }))} className="mt-1 w-full bg-black/30 border border-[#4d283c] rounded px-2 py-1.5 text-xs"><option value="event">Event</option><option value="character">Character</option><option value="relationship">Relationship</option><option value="location">Location</option><option value="organization">Organization</option><option value="world-rule">World rule</option><option value="object">Object</option><option value="general">General</option></select></label>
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <label>Date (YYYY-MM-DD)<input value={lorebookMetadataDraft.isoDate} onChange={e => setLorebookMetadataDraft((prev: any) => ({ ...prev, isoDate: e.target.value }))} placeholder="2026-05-05" className="mt-1 w-full bg-black/30 border border-[#4d283c] rounded px-2 py-1.5 text-xs" /></label>
+                                    <label>Time<input value={lorebookMetadataDraft.timeLabel} onChange={e => setLorebookMetadataDraft((prev: any) => ({ ...prev, timeLabel: e.target.value }))} placeholder="14:30" className="mt-1 w-full bg-black/30 border border-[#4d283c] rounded px-2 py-1.5 text-xs" /></label>
+                                  </div>
+                                  <label className="block">Location<input value={lorebookMetadataDraft.location} onChange={e => setLorebookMetadataDraft((prev: any) => ({ ...prev, location: e.target.value }))} className="mt-1 w-full bg-black/30 border border-[#4d283c] rounded px-2 py-1.5 text-xs" /></label>
+                                  <label className="block">Participants (comma separated)<input value={lorebookMetadataDraft.participants} onChange={e => setLorebookMetadataDraft((prev: any) => ({ ...prev, participants: e.target.value }))} className="mt-1 w-full bg-black/30 border border-[#4d283c] rounded px-2 py-1.5 text-xs" /></label>
+                                  <label className="block">Additional fields (one <code>key: value</code> per line)<textarea value={lorebookMetadataDraft.fields} onChange={e => setLorebookMetadataDraft((prev: any) => ({ ...prev, fields: e.target.value }))} rows={3} className="mt-1 w-full bg-black/30 border border-[#4d283c] rounded px-2 py-1.5 text-xs" /></label>
+                                  <label className="block">Search tags (comma separated)<input value={lorebookMetadataDraft.searchTags} onChange={e => setLorebookMetadataDraft((prev: any) => ({ ...prev, searchTags: e.target.value }))} className="mt-1 w-full bg-black/30 border border-[#4d283c] rounded px-2 py-1.5 text-xs" /></label>
+                                  <div className="flex gap-2">
+                                    <button type="button" onClick={() => saveLorebookMetadata(entry.id)} disabled={isLoadingV4} className="px-3 py-1.5 rounded bg-pink-600/30 border border-pink-500/40 text-pink-100 disabled:opacity-40">Save metadata</button>
+                                    <button type="button" onClick={() => { setEditingLorebookEntryId(null); setLorebookMetadataDraft(null); }} className="px-3 py-1.5 rounded border border-[#4d283c] text-gray-300">Cancel</button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <button type="button" onClick={() => beginLorebookMetadataEdit(entry)} className="px-3 py-1.5 rounded border border-pink-500/30 bg-pink-600/10 text-pink-200">Edit metadata</button>
+                              )}
+                              <div className="pt-1 text-gray-500 whitespace-pre-wrap break-words"><span className="text-gray-400">Original source (read-only)</span>{"\n"}{entry.sourceText?.slice(0, 1400)}</div>
                             </div>
                           </details>
                         ))}
@@ -2901,11 +2978,12 @@ export function SettingsModal(props: SettingsModalProps) {
                   {memoryV4Status && (
                     <div className="text-[11px] text-gray-300 bg-[#24131d] border border-[#4d283c] rounded-lg p-3 space-y-1">
                       <div className="flex flex-wrap gap-x-4 gap-y-1">
-                        <span>Schema: <strong className="text-white">v{memoryV4Status.snapshotSchemaVersion}</strong></span>
+                        <span>Snapshot schema: <strong className="text-white">{memoryV4Status.snapshotSchemaVersion}</strong></span>
                         <span>Records: <strong className="text-white">{memoryV4Status.recordsCount}</strong></span>
                         <span>Episodes: <strong className="text-white">{memoryV4Status.episodesCount}</strong></span>
                         <span>Backups: <strong className="text-white">{memoryV4Status.backups?.length ?? 0}</strong></span>
                         <span>Mode: <strong className="text-pink-300">{memoryV4Status.retrievalMode}</strong></span>
+                        <span>Dense vectors: <strong className="text-white">{memoryV4Status.denseSemanticDocumentsCount ?? 0}</strong></span>
                       </div>
                       {memoryV4Status.lastLorebookAudit && (
                         <div className="text-gray-400 font-mono text-[10px] break-all">
@@ -2916,7 +2994,7 @@ export function SettingsModal(props: SettingsModalProps) {
                   )}
 
                   <div className="text-[11px] text-gray-400 bg-[#24131d]/70 border border-[#3d1f2e] rounded-lg p-3 leading-relaxed">
-                    <strong className="text-gray-200">Optional Android ONNX ColBERT:</strong> Web server uses <span className="text-pink-300">BM25F/RRF fallback</span> when no Android ONNX Runtime bridge or <code className="text-gray-300">.rpmi</code> sidecar is loaded. Native Android targets <code className="text-gray-300">jinaai/jina-colbert-v2</code> / <code className="text-gray-300">dwnmf/jina-colbert-v2-int8-onnx</code> (564 MB, not bundled) under <strong className="text-gray-200">CC BY-NC 4.0</strong> (personal non-commercial use; attribution: Jina AI, Jina-ColBERT-v2).
+                    <strong className="text-gray-200">Optional on-device semantic retrieval:</strong> Android can use EmbeddingGemma 2 for dense recall and Qwen3-Reranker-0.6B for cross-encoder reranking. Both are optional, downloaded on demand, and stored privately. BM25F remains the fallback. Legacy ONNX ColBERT stays a separate optional path.
                   </div>
                 </div>
               </div>
