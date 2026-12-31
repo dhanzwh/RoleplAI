@@ -66,7 +66,9 @@ The engine's performance workflow records Node 22 hosted-runner timings and uplo
 ## Latest synchronization checkpoint
 
 - Canonical engine source checkpoint: `28460a30e564e810ef9b1058d50ab1babb298a9d`.
-- RoleplAI code sync checkpoint: `3e43da62dd1f39ecb74b76c9021b172575b2cd62`.
+- RoleplAI CI [52993084978](https://github.com/dhanzwh/RoleplAI/actions/runs/52993084978) passed byte-for-byte upstream parity for all 54 TypeScript files, type-check, deterministic Memory V4 tests (including event chunk boundaries and structured metadata), and application build.
+- Android APK workflow [52993085017](https://github.com/dhanzwh/RoleplAI/actions/runs/52993085017) was still building the arm64 artifact at the last check.
+- RoleplAI code sync checkpoint: `2de4375ab6f77fe7caa83da8843c6bfbd47c8b02`.
 - Synced files: `entityCatalog.ts`, `contextPlanner.ts`, and `contextAssemblyRegression.test.ts`; the app parity workflow verifies the complete vendored TypeScript set against engine `main`.
 - Engine CI [52946649394](https://github.com/dhanzwh/roleplay-memory-engine/actions/runs/52946649394) passed type-check, build, and full regression tests.
 - RoleplAI CI [52946534506](https://github.com/dhanzwh/RoleplAI/actions/runs/52946534506) passed live 52/52 parity, type-check, deterministic Memory V4 regressions, and production app build.
