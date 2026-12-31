@@ -31,6 +31,7 @@ object OnDeviceModelManifest {
 }
 
 class OnDeviceModelFiles(context: Context) {
+    private val context = context.applicationContext
     private val directory = File(context.filesDir, "on-device-models").apply { mkdirs() }
     fun embeddingPath() = File(directory, OnDeviceModelManifest.embeddingGemma.first().name)
     fun qwenModelDirectory() = directory
@@ -60,19 +61,24 @@ class OnDeviceModelFiles(context: Context) {
             if (isValid(asset)) { completed += File(directory, asset.name).length(); continue }
             val target = File(directory, asset.name)
             val part = File(directory, "${asset.name}.part").apply { delete() }
-            val connection = (URL(asset.url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 30_000; readTimeout = 120_000; instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "RoleplAI-Android")
-            }
+            var connection: HttpURLConnection? = null
             try {
-                connection.connect()
-                check(connection.responseCode in 200..299) { "Model download failed (${connection.responseCode}) for ${asset.name}." }
-                connection.inputStream.buffered().use { input ->
+                val bundled = runCatching { context.assets.open("models/${asset.name}") }.getOrNull()
+                val input = if (bundled != null) bundled else {
+                    connection = (URL(asset.url).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 30_000; readTimeout = 120_000; instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "RoleplAI-Android")
+                    }
+                    connection!!.connect()
+                    check(connection!!.responseCode in 200..299) { "Model download failed (${connection!!.responseCode}) for ${asset.name}." }
+                    connection!!.inputStream
+                }
+                input.buffered().use { source ->
                     part.outputStream().buffered().use { output ->
                         val buffer = ByteArray(256 * 1024)
                         var downloaded = 0L
                         while (true) {
-                            val count = input.read(buffer)
+                            val count = source.read(buffer)
                             if (count < 0) break
                             downloaded += count
                             output.write(buffer, 0, count)
@@ -80,7 +86,7 @@ class OnDeviceModelFiles(context: Context) {
                         }
                     }
                 }
-                check(part.length() >= asset.minimumBytes) { "Downloaded model ${asset.name} is truncated." }
+                check(part.length() >= asset.minimumBytes) { "Downloaded or bundled model ${asset.name} is truncated." }
                 if (asset.sha256 != null) check(sha256(part).equals(asset.sha256, true)) { "SHA-256 verification failed for ${asset.name}." }
                 if (asset.name == "vocab.json") check(part.inputStream().bufferedReader().use { it.readLine() }?.trimStart()?.startsWith("{") == true) { "Tokenizer vocabulary is not valid JSON." }
                 target.delete()
@@ -90,7 +96,10 @@ class OnDeviceModelFiles(context: Context) {
                 }
                 completed += target.length()
                 progress((completed.coerceAtMost(total) * 100 / total).toInt())
-            } finally { connection.disconnect(); part.delete() }
+            } finally {
+                connection?.disconnect()
+                part.delete()
+            }
         }
         progress(100)
     }
