@@ -8,7 +8,7 @@
  * intentionally untouched.
  */
 export function normalizeCharacterAddressing(text: string): string {
-  return String(text || "").replace(/\\bMas[\\t ]+Abang[\\t ]+Dhanendra\\b/gi, "Abang Dhanendra");
+  return String(text || "").replace(/\bMas[\t ]+Abang[\t ]+Dhanendra\b/gi, "Abang Dhanendra");
 }
 
 /**
@@ -20,11 +20,12 @@ export function createCharacterAddressingNormalizer(retain = 96): {
   flush: () => string;
 } {
   let pending = "";
+  const retainedLength = Math.max(32, retain);
   return {
     push(chunk: string): string {
       pending += chunk || "";
-      if (pending.length <= retain) return "";
-      const safeLength = pending.length - retain;
+      if (pending.length <= retainedLength) return "";
+      const safeLength = pending.length - retainedLength;
       const safe = pending.slice(0, safeLength);
       pending = pending.slice(safeLength);
       return normalizeCharacterAddressing(safe);
