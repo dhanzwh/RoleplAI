@@ -3750,6 +3750,27 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
         }
       }
 
+      if (
+        !streamCompletedSuccessfully &&
+        !hasOutput &&
+        accumulatedThought.trim().length === 0 &&
+        (lastGeminiChatError as any)?.code === "EMPTY_STREAM_RESPONSE"
+      ) {
+        res.write(JSON.stringify({
+          type: "warning",
+          warningNotice: {
+            type: "spike",
+            code: "EMPTY_RESPONSE",
+            title: "Provider Mengembalikan Respons Kosong",
+            message: "Gemini menutup stream tanpa teks narasi. RoleplAI sudah mencoba pemulihan non-streaming dan rotasi API key, tetapi semua percobaan tetap kosong. Coba ulangi sekali lagi atau periksa status/model/provider.",
+            canRetry: true,
+            canContinue: false
+          }
+        }) + "\n");
+        res.end();
+        return;
+      }
+
       if (!streamCompletedSuccessfully && !hasOutput && accumulatedThought.trim().length === 0) {
         // Never allow a dead/stale key error in the pool to mask a real non-auth error (400/404/429/503) from a valid key
         const nonAuthError = [...perKeyErrors].reverse().find((e) => e && !isKeyAuthOrSuspendedError(e));
