@@ -414,14 +414,14 @@ export class MemoryV4HostManager {
         const raw = fs.readFileSync(snapshotPath, "utf8");
         const parsed = validateSnapshotPayload(JSON.parse(raw));
         if (parsed.version !== 6) {
-          this.writeBackupFromFile(safeId, snapshotPath, `pre-migration-v${parsed.version}-to-v6`);
+          this.writeBackupFromFile(safeId, snapshotPath, `pre-migration-schema-${parsed.version}-to-6`);
         }
         engine = RoleplayMemoryEngine.fromJSON(parsed);
         if (parsed.version !== 6) {
           this.persistSnapshot(safeId, engine);
         }
       } catch (err) {
-        console.warn(`[MEMORY V4] Failed to restore snapshot for ${safeId}, initializing clean engine:`, err);
+        console.warn(`[MEMORY ALPHA] Failed to restore snapshot for ${safeId}, initializing clean engine:`, err);
       }
     }
 
@@ -435,7 +435,7 @@ export class MemoryV4HostManager {
         const bytes = fs.readFileSync(sidecarPath);
         semanticIndex = SemanticRetrievalIndex.fromBinary(new Uint8Array(bytes));
       } catch (err) {
-        console.warn(`[MEMORY V4] Failed to restore .rpmi sidecar for ${safeId}; continuing with BM25F fallback:`, err);
+        console.warn(`[MEMORY ALPHA] Failed to restore .rpmi sidecar for ${safeId}; continuing with BM25F fallback:`, err);
       }
     }
 
