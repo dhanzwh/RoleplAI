@@ -2,13 +2,14 @@
 
 A TypeScript-powered AI roleplay workspace for character-driven conversations, persistent chat sessions, lorebooks, and narrative memory. RoleplAI is built with React, Vite, and the Google GenAI SDK, with a browser-first interface designed to work on desktop and mobile.
 
-> **Project status:** Active development. Features and internal APIs may change as performance and reliability work continues.
+> **Project status:** Alpha pre-release (`0.1.0-alpha.1`). Features, model compatibility, and internal APIs may change as reliability and device testing continue.
 
 ## Highlights
 
 - **Character-driven roleplay** with Tavern character card (PNG) import.
 - **Multiple persistent sessions** with one active conversation at a time.
-- **Lorebook and narrative memory** tools, including optional vector-backed retrieval.
+- **Lorebook and narrative memory** tools, including structured entry review and optional vector-backed retrieval.
+- **Android on-device semantic memory** using optional EmbeddingGemma 2 and Qwen3 reranking; model files download on demand and are not included in the default APK.
 - **Streaming AI responses** through supported model providers.
 - **Text-to-speech** generation and local audio caching.
 - **Session and settings backup** with import/export support.
@@ -71,7 +72,7 @@ Current safeguards include:
 
 For the smoothest mobile experience, keep only the features you need enabled, especially automatic scene backgrounds, automatic summarization, TTS, and vector memory indexing. Large character images and very long conversations can still increase memory use.
 
-The vendored Memory V4 engine is synchronized from the canonical [roleplay-memory-engine](https://github.com/dhanzwh/roleplay-memory-engine) repository. Its app test command includes the shared context-consolidation and episodic retrieval regression. See [upstream sync notes](docs/roleplay-memory-v4/UPSTREAM_SYNC.md) for the canonical source revision, expanded context/episode regressions, and benchmark workflow. App CI checks this source parity against upstream on every push and pull request, plus a weekly scheduled check.
+The vendored memory engine alpha is synchronized from the canonical [roleplay-memory-engine](https://github.com/dhanzwh/roleplay-memory-engine) repository. Its app test command includes the shared context-consolidation and episodic retrieval regression. See [upstream sync notes](docs/roleplay-memory-v4/UPSTREAM_SYNC.md) for the canonical source revision, expanded context/episode regressions, and benchmark workflow. App CI checks this source parity against upstream on every push and pull request, plus a weekly scheduled check.
 
 ## Project structure
 
