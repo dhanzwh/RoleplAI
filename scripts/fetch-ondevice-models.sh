@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEST="$ROOT/android-app/app/src/main/assets/models"
+DEST="$ROOT/android-app/model-payload"
 GEMMA_REV="9be6e8b90982095dc05c2bd162e4b954ee4dbac7"
 QWEN_REV="cf03b1fe9a326b368c833c3d032489d7d3574b3f"
 GEMMA_BASE="https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm/resolve/$GEMMA_REV"
