@@ -27,8 +27,10 @@ import { resolveStoryTimestamp, extractStoryTimestampFromText } from "./src/lib/
 import { gatherRoleplayGroundingContext, type RoleplayGroundingResult } from "./src/lib/roleplayGrounding";
 import {
   memoryV4Manager,
+  splitImmutableLorebookIntoChunks,
   type MemoryV4TurnResult,
 } from "./src/lib/memoryV4Integration";
+import { structureLorebookEntry } from "./src/lib/memoryV4/lorebookStructure";
 import { parseStructuredMemorySummary, renderStructuredMemorySummaryMarkdown } from "./src/lib/memoryV4/memorySummary";
 import { 
   getAiStudioServerHttpOptions,
@@ -968,6 +970,44 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
       return res.json({ success: true, status });
     } catch (error: any) {
       return res.status(400).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
+  app.post("/api/memory-v4/:sessionId/lorebook/preview", (req, res) => {
+    try {
+      const lorebook = req.body?.lorebook;
+      if (typeof lorebook !== "string" || !lorebook.trim()) {
+        return res.status(400).json({ success: false, error: "lorebook string is required" });
+      }
+      const chunks = splitImmutableLorebookIntoChunks(lorebook);
+      const entries = chunks.map(chunk => structureLorebookEntry(chunk.text, chunk.title));
+      const categoryCounts: Record<string, number> = {};
+      for (const entry of entries) categoryCounts[entry.category] = (categoryCounts[entry.category] ?? 0) + 1;
+      return res.json({
+        success: true,
+        summary: {
+          entries: entries.length,
+          categoryCounts,
+          withDate: entries.filter(entry => entry.isoDate).length,
+          withLocation: entries.filter(entry => entry.location).length,
+          withParticipants: entries.filter(entry => entry.participants.length > 0).length,
+          missingDate: entries.filter(entry => !entry.isoDate).length,
+          missingLocation: entries.filter(entry => !entry.location).length,
+          missingParticipants: entries.filter(entry => entry.participants.length === 0).length,
+        },
+        samples: entries.slice(0, 24).map(entry => ({
+          title: entry.title,
+          category: entry.category,
+          date: entry.isoDate,
+          time: entry.timeLabel,
+          location: entry.location,
+          participants: entry.participants,
+          fields: entry.fields.slice(0, 8),
+          tags: entry.searchTags,
+        })),
+      });
+    } catch (error: any) {
+      return res.status(500).json({ success: false, error: error?.message || String(error) });
     }
   });
 
