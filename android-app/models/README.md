@@ -17,16 +17,17 @@ This keeps the default APK reasonably small and avoids a 1.36 GB mandatory downl
 
 ## Optional offline model-pack APK
 
-To prepare an APK with model files embedded as assets:
+To fetch the pinned model files into a local, git-ignored payload cache for inspection or future AI-pack packaging:
 
 ```bash
 bash scripts/fetch-ondevice-models.sh
-gradle -p android-app --no-daemon -ProleplaiVersion=0.1.0-alpha.1 assembleDebug
+# Model files are intentionally not embedded in the APK.
+# Use Play for On-device AI fast-follow/on-demand packs for production distribution.
 ```
 
-The app installs bundled assets into its private model directory on the first model-install action. The generated `assets/models/` folder is git-ignored so binary weights are not accidentally committed. The standard CI APK does not run the download script.
+The generated `android-app/model-payload/` folder is git-ignored so binary weights are not accidentally committed. The standard APK never embeds model weights. The app downloads files directly into private storage after the user requests them. For a future Play distribution, use Play for On-device AI fast-follow/on-demand packs rather than placing `.litertlm` files in APK assets.
 
-The combined payload is roughly 1.36 GB before APK packaging. Treat the offline-pack APK as a sideload-only experiment until storage, installation, RAM and inference performance have been tested on actual devices. It is not a sensible default Play distribution.
+The combined payload is roughly 1.36 GB. It is a separate model payload, not an APK component. Do not ship `.litertlm` weights in APK assets.
 
 ## Device note
 
