@@ -3618,6 +3618,51 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
           responseStream = candidateStream;
           activeAi = currentAi;
           await consumeResponseStream(candidateStream);
+
+          // Some upstreams can close a successful HTTP stream without yielding
+          // any candidate text (or even a finish reason). Treat that as an
+          // empty generation, not a successful key: make one non-streaming
+          // recovery request, then rotate to the next key if it is still empty.
+          if (!hasOutput && !accumulatedText.trim() && !accumulatedThought.trim()) {
+            const emptyStreamReason = lastFinishReason || "NO_FINISH_REASON";
+            console.warn(`[EMPTY STREAM RESPONSE] Gemini key ${kIdx + 1}/${geminiKeys.length}, model ${selectedModel}, finishReason=${emptyStreamReason}. Trying non-streaming recovery.`);
+            try {
+              const fallbackResponse = await currentAi.models.generateContent({
+                model: selectedModel,
+                contents: localContents,
+                config: localConfig
+              });
+              const fallbackParts = fallbackResponse.candidates?.[0]?.content?.parts || [];
+              const fallbackText = (fallbackResponse.text || fallbackParts
+                .filter((part: any) => !part?.thought)
+                .map((part: any) => part?.text || "")
+                .join("") || "").trim();
+              if (fallbackText) {
+                accumulatedText = fallbackText;
+                hasOutput = true;
+                res.write(JSON.stringify({ type: "text", text: fallbackText }) + "\n");
+                console.log(`[EMPTY STREAM RECOVERY SUCCESS] Recovered ${fallbackText.length} chars using non-streaming generation.`);
+              } else {
+                lastGeminiChatError = Object.assign(
+                  new Error(`EMPTY_STREAM_RESPONSE: streaming and non-streaming generation returned no narrative text (finishReason=${emptyStreamReason})`),
+                  { code: "EMPTY_STREAM_RESPONSE" }
+                );
+                keyErrorMessages.push(lastGeminiChatError.message);
+                perKeyErrors.push(lastGeminiChatError);
+                console.warn(`[EMPTY STREAM RECOVERY EMPTY] Key ${kIdx + 1}/${geminiKeys.length} returned no text in either mode.`);
+                if (kIdx < geminiKeys.length - 1) continue;
+                break;
+              }
+            } catch (emptyRecoveryError: any) {
+              lastGeminiChatError = emptyRecoveryError;
+              keyErrorMessages.push(emptyRecoveryError?.message || String(emptyRecoveryError));
+              perKeyErrors.push(emptyRecoveryError);
+              console.warn(`[EMPTY STREAM RECOVERY FAILED] Key ${kIdx + 1}/${geminiKeys.length}:`, emptyRecoveryError?.message || emptyRecoveryError);
+              if (kIdx < geminiKeys.length - 1) continue;
+              break;
+            }
+          }
+
           const estChatTokens = Math.ceil((JSON.stringify(localContents).length + (finalSystemPrompt || "").length + accumulatedText.length + accumulatedThought.length) / 3.8);
           privateKeyShuffler.recordSuccess(currentKey, estChatTokens);
           streamCompletedSuccessfully = true;
