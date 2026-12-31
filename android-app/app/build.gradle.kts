@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val roleplaiVersion = providers.gradleProperty("roleplaiVersion").orElse("0.1.0").get()
+val roleplaiVersion = providers.gradleProperty("roleplaiVersion").orElse("0.1.0-alpha.1").get()
 val versionParts = Regex("""^(\d+)\.(\d+)\.(\d+).*""").matchEntire(roleplaiVersion)
     ?: throw GradleException("Invalid RoleplAI Android version: $roleplaiVersion")
 val versionCodeValue = versionParts.groupValues[1].toInt() * 10000 +
@@ -69,5 +69,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
+    implementation("com.google.ai.edge.litert:litert:2.2.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
