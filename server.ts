@@ -1009,12 +1009,66 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
           participants: record.lorebookStructure?.participants ?? [],
           fields: record.lorebookStructure?.fields ?? [],
           tags: record.tags,
+          searchTags: record.lorebookStructure?.searchTags ?? [],
+          reviewedAt: record.lorebookStructure?.reviewedAt,
+          reviewedBy: record.lorebookStructure?.reviewedBy,
+          dateLabel: record.lorebookStructure?.dateLabel,
           sourceId: record.sourceId,
           sourceText: record.sourceText,
         })),
       });
     } catch (error: any) {
       return res.status(500).json({ success: false, error: error?.message || String(error) });
+    }
+  });
+
+  app.patch("/api/memory-v4/:sessionId/lorebook/entries/:entryId/metadata", (req, res) => {
+    try {
+      const metadata = req.body?.metadata;
+      if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
+        return res.status(400).json({ success: false, error: "metadata object is required" });
+      }
+      const allowed = ["title", "category", "dateLabel", "isoDate", "timeLabel", "location", "participants", "fields", "searchTags"];
+      const patch: Record<string, unknown> = {};
+      for (const key of allowed) if (Object.prototype.hasOwnProperty.call(metadata, key)) patch[key] = metadata[key];
+      if (patch.participants !== undefined && (!Array.isArray(patch.participants) || patch.participants.some(value => typeof value !== "string"))) {
+        return res.status(400).json({ success: false, error: "participants must be an array of strings" });
+      }
+      if (patch.fields !== undefined && (!Array.isArray(patch.fields) || patch.fields.some(field => !field || typeof field.key !== "string" || typeof field.value !== "string"))) {
+        return res.status(400).json({ success: false, error: "fields must be an array of { key, value } strings" });
+      }
+      if (patch.searchTags !== undefined && (!Array.isArray(patch.searchTags) || patch.searchTags.some(value => typeof value !== "string"))) {
+        return res.status(400).json({ success: false, error: "searchTags must be an array of strings" });
+      }
+      const result = memoryV4Manager.updateLorebookEntryMetadata(
+        req.params.sessionId,
+        req.params.entryId,
+        patch as any,
+        "user",
+      );
+      const structure = result.record.lorebookStructure!;
+      return res.json({
+        success: true,
+        backupId: result.backup.backupId,
+        entry: {
+          id: result.record.id,
+          title: structure.title,
+          category: structure.category,
+          date: structure.isoDate,
+          dateLabel: structure.dateLabel,
+          time: structure.timeLabel,
+          location: structure.location,
+          participants: structure.participants,
+          fields: structure.fields,
+          tags: result.record.tags,
+          searchTags: structure.searchTags,
+          reviewedAt: structure.reviewedAt,
+          reviewedBy: structure.reviewedBy,
+          sourceText: result.record.sourceText,
+        },
+      });
+    } catch (error: any) {
+      return res.status(400).json({ success: false, error: error?.message || String(error) });
     }
   });
 
