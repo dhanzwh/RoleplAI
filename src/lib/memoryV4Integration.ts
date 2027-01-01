@@ -51,7 +51,7 @@ import {
   type MemoryEngineSnapshot,
 } from "./memoryV4/roleplayMemoryEngine";
 import { SemanticRetrievalIndex } from "./memoryV4/semanticRetrieval";
-import { DenseSemanticIndex, DenseSemanticRetrieval, type DenseEmbeddingProvider } from "./memoryV4/denseSemanticRetrieval";
+import { DenseSemanticIndex, DenseSemanticRetrieval, type DenseEmbeddingProvider } from "./denseSemanticRetrieval";
 import {
   AndroidColbertSemanticAdapter,
   type AndroidColbertBridge,
