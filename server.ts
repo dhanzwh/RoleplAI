@@ -2883,7 +2883,6 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
           tokenBudget: 2400,
           maxItems: 8,
           maxEpisodes: 4,
-          denseEmbeddingModel: settings?.geminiEmbeddingModel || "gemini-embedding-2",
           denseEmbeddingProvider: allGeminiKeyString ? {
             embedQuery: async (text: string) => {
               const embedded = await callGeminiEmbedding([text], "gemini-embedding-2", allGeminiKeyString, 768);
