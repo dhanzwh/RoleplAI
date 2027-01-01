@@ -295,16 +295,16 @@ function isGemini4HighReasoningModel(modelName: string | undefined): boolean {
 
 function getPreferredGeminiApiVersion(modelName: string | undefined): "v1" | "v1beta" {
   const lower = (modelName || "").toLowerCase().trim();
-  if (
-    isGemini4Model(lower) &&
-    !lower.includes("preview") &&
-    !lower.includes("experimental") &&
-    !lower.includes("latest") &&
-    !lower.includes("tts")
-  ) {
-    return "v1";
-  }
-  return "v1beta";
+
+  // Match the current @google/genai Gemini Developer API default: stable v1.
+  // Preview/experimental aliases and TTS models may still require v1beta.
+  const requiresBeta =
+    lower.includes("preview") ||
+    lower.includes("experimental") ||
+    lower.includes("latest") ||
+    lower.includes("tts");
+
+  return requiresBeta ? "v1beta" : "v1";
 }
 
 function getAlternateGeminiApiVersion(currentVersion: "v1" | "v1beta"): "v1" | "v1beta" {
