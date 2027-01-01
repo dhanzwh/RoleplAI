@@ -22,15 +22,14 @@ test('dense index validates vectors and fails closed without an allow-list', () 
   assert.throws(() => index.upsert('bad', [1, Number.NaN, 0]), /non-finite/);
 });
 
-test('dense retrieval filters unauthorized memories before ranking and reranks only the shortlist', async () => {
+test('dense retrieval filters unauthorized memories before cosine ranking', async () => {
   const index = new DenseSemanticIndex(3);
   const embedding = {
     embedQuery: async () => [1, 0, 0],
     embedDocument: async (text: string) =>
       text.includes('first') ? [1, 0, 0] : [0.8, 0.2, 0],
   };
-  const reranker = { score: async (_query: string, document: string) => document.includes('second') ? 0.99 : 0.2 };
-  const retrieval = new DenseSemanticRetrieval(index, embedding, reranker);
+  const retrieval = new DenseSemanticRetrieval(index, embedding);
   const docs = [
     { id: 'first', text: 'first memory' },
     { id: 'second', text: 'second memory' },
@@ -42,8 +41,8 @@ test('dense retrieval filters unauthorized memories before ranking and reranks o
     candidateLimit: 10,
     resultLimit: 10,
   });
-  assert.deepEqual(results.map(result => result.id), ['second', 'first']);
-  assert.equal(results[0].rerankerScore, 0.99);
+  assert.deepEqual(results.map(result => result.id), ['first', 'second']);
+  assert.ok(results[0].cosineScore > results[1].cosineScore);
   assert.ok(results.every(result => result.id !== 'private'));
 });
 
@@ -55,3 +54,14 @@ test('dense index removal and source revision bookkeeping remain deterministic',
   assert.deepEqual(index.removeMany(['b', 'missing', 'a']), ['b', 'a']);
   assert.equal(index.size, 0);
 });
+
+
+test('dense sidecars identify Gemini Embedding 2 and reject legacy local-model vectors', () => {
+  const index = new DenseSemanticIndex(3);
+  index.upsert('memory-1', [1, 0, 0], 'revision-1');
+  const snapshot = index.toJSON();
+  assert.equal(snapshot.version, 2);
+  assert.equal(snapshot.modelId, 'gemini-embedding-2');
+  assert.equal(DenseSemanticIndex.fromJSON(snapshot).size, 1);
+  assert.throws(() => DenseSemanticIndex.fromJSON({ ...snapshot, version: 1 } as never), /incompatible/);
+ });
