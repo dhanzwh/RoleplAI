@@ -4,10 +4,6 @@ export interface DenseEmbeddingProvider {
   embedDocument(text: string): Promise<number[]>;
 }
 
-export interface CrossEncoderReranker {
-  score(query: string, document: string): Promise<number>;
-}
-
 export interface DenseMemoryDocument {
   id: string;
   title?: string;
@@ -18,7 +14,6 @@ export interface DenseMemoryDocument {
 export interface DenseSearchHit {
   id: string;
   cosineScore: number;
-  rerankerScore?: number;
   rank: number;
 }
 
@@ -121,7 +116,6 @@ export class DenseSemanticRetrieval {
   constructor(
     readonly index: DenseSemanticIndex,
     private readonly embeddings: DenseEmbeddingProvider,
-    private readonly reranker?: CrossEncoderReranker,
   ) {}
 
   async indexDocument(document: DenseMemoryDocument): Promise<void> {
@@ -154,22 +148,10 @@ export class DenseSemanticRetrieval {
       const document = documentsById.get(candidate.id);
       return document ? [{ ...candidate, document }] : [];
     });
-    if (!this.reranker || present.length < 2) {
-      return present.slice(0, options.resultLimit ?? 20).map((item, index) => ({
-        id: item.id, cosineScore: item.score, rank: index + 1,
-      }));
-    }
-    const reranked = [];
-    for (const candidate of present) {
-      const rerankerScore = await this.reranker.score(query, candidate.document.text);
-      if (!Number.isFinite(rerankerScore) || rerankerScore < 0 || rerankerScore > 1) {
-        throw new Error(`Reranker returned an invalid probability for ${candidate.id}.`);
-      }
-      reranked.push({ id: candidate.id, cosineScore: candidate.score, rerankerScore });
-    }
-    return reranked
-      .sort((left, right) => right.rerankerScore - left.rerankerScore || right.cosineScore - left.cosineScore || left.id.localeCompare(right.id))
-      .slice(0, options.resultLimit ?? 20)
-      .map((item, index) => ({ ...item, rank: index + 1 }));
+    return present.slice(0, options.resultLimit ?? 20).map((item, index) => ({
+      id: item.id,
+      cosineScore: item.score,
+      rank: index + 1,
+    }));
   }
 }
