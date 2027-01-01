@@ -75,10 +75,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
-    implementation("com.google.ai.edge.litert:litert-ynnpack:2.5.0")
-    implementation("com.google.ai.edge.litert:litert-gpu:2.5.0") {
-        exclude(group = "com.google.ai.edge.litert", module = "litert")
-    }
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

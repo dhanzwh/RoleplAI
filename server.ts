@@ -1869,10 +1869,12 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
   async function callGeminiEmbedding(
     texts: string[],
     model: string = "gemini-embedding-2",
-    userApiKeyString?: string
+    userApiKeyString?: string,
+    outputDimensionality: number = 3072
   ): Promise<{ vectors: number[][]; latencyMs: number; keyUsedIndex: number; totalKeys: number }> {
     const t0 = Date.now();
     const targetModel = (model || "gemini-embedding-2").trim();
+    const cacheModel = outputDimensionality === 3072 ? targetModel : `${targetModel}:${outputDimensionality}`;
     const candidateKeys = geminiKeyManager.getOptimalKeys(userApiKeyString, process.env.GEMINI_API_KEY);
     if (candidateKeys.length === 0) {
       throw new Error("Gemini API Key belum dikonfigurasi. Masukkan API Key di tab Model & API.");
@@ -1883,7 +1885,7 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
     const missingTexts: string[] = [];
 
     for (let i = 0; i < texts.length; i++) {
-      const cached = serverVectorCache.get(targetModel, texts[i]);
+      const cached = serverVectorCache.get(cacheModel, texts[i]);
       if (cached && cached.length > 0) {
         finalVectors[i] = cached;
       } else {
@@ -1925,14 +1927,16 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
       if (batchSlice.length === 1) {
         const resp = await aiClient.models.embedContent({
           model: targetModel,
-          contents: batchContents[0]
+          contents: batchContents[0],
+          config: { outputDimensionality }
         });
         return parseGeminiEmbeddingResponse(resp);
       }
 
       const resp = await aiClient.models.embedContent({
         model: targetModel,
-        contents: batchContents
+        contents: batchContents,
+        config: { outputDimensionality }
       });
       let batchVectors = parseGeminiEmbeddingResponse(resp);
 
@@ -1941,7 +1945,8 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
         for (const singleContent of batchContents) {
           const singleResp = await aiClient.models.embedContent({
             model: targetModel,
-            contents: singleContent
+            contents: singleContent,
+            config: { outputDimensionality }
           });
           const parsedSingle = parseGeminiEmbeddingResponse(singleResp);
           if (parsedSingle.length === 1) {
@@ -2047,9 +2052,9 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
             for (let j = 0; j < batchSlice.length; j++) {
               const vec = batchVectors[j];
               finalVectors[batchIndices[j]] = vec;
-              serverVectorCache.set(targetModel, batchSlice[j], vec);
+              serverVectorCache.set(cacheModel, batchSlice[j], vec);
               if (batchRawTexts[j] && batchRawTexts[j] !== batchSlice[j]) {
-                serverVectorCache.set(targetModel, batchRawTexts[j], vec);
+                serverVectorCache.set(cacheModel, batchRawTexts[j], vec);
               }
             }
             embeddedAnyCount += batchSlice.length;
@@ -2149,7 +2154,7 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
   // 1. Google AI Studio gemini-embedding-2 Inference Endpoint
   app.post("/api/embeddings/gemini", async (req, res) => {
     res.setHeader("Content-Type", "application/json");
-    const { text, texts, model, apiKey } = req.body || {};
+    const { text, texts, model, apiKey, outputDimensionality } = req.body || {};
     const textList: string[] = Array.isArray(texts) ? texts : (text ? [text] : []);
     if (textList.length === 0) {
       return res.status(400).json({ success: false, error: "Teks embedding tidak boleh kosong." });
@@ -2157,7 +2162,8 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
 
     const targetModel = (model || "gemini-embedding-2").trim();
     try {
-      const result = await callGeminiEmbedding(textList, targetModel, apiKey);
+      const dimension = Number.isInteger(outputDimensionality) ? Math.max(128, Math.min(3072, outputDimensionality)) : 3072;
+      const result = await callGeminiEmbedding(textList, targetModel, apiKey, dimension);
       return res.json({
         success: true,
         model: targetModel,
@@ -2877,6 +2883,25 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
           tokenBudget: 2400,
           maxItems: 8,
           maxEpisodes: 4,
+          denseEmbeddingProvider: allGeminiKeyString ? {
+            embedQuery: async (text: string) => {
+              const embedded = await callGeminiEmbedding([text], "gemini-embedding-2", allGeminiKeyString, 768);
+              if (!embedded.vectors[0]) throw new Error("Gemini Embedding 2 returned no query vector.");
+              return embedded.vectors[0];
+            },
+            embedDocument: async (text: string) => {
+              const embedded = await callGeminiEmbedding([text], "gemini-embedding-2", allGeminiKeyString, 768);
+              if (!embedded.vectors[0]) throw new Error("Gemini Embedding 2 returned no document vector.");
+              return embedded.vectors[0];
+            },
+            embedDocuments: async (texts: string[]) => {
+              const embedded = await callGeminiEmbedding(texts, "gemini-embedding-2", allGeminiKeyString, 768);
+              if (embedded.vectors.length !== texts.length || embedded.vectors.some(vector => !vector || vector.length !== 768)) {
+                throw new Error("Gemini Embedding 2 returned an incomplete document batch.");
+              }
+              return embedded.vectors;
+            }
+          } : undefined,
         });
         if (memoryV4Result.lorebookAudit) {
           console.log(
