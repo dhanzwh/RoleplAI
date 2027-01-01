@@ -13,7 +13,6 @@ const dataRoot = path.resolve(config.dataRoot);
 process.env.NODE_ENV = "production";
 process.env.ROLEPLAI_MOBILE = "1";
 process.env.ROLEPLAI_MOBILE_TOKEN = String(config.token || "");
-process.env.ROLEPLAI_NATIVE_MODEL_URL = config.nativeModelPort ? "http://127.0.0.1:" + Number(config.nativeModelPort) : "";
 process.env.ROLEPLAI_DATA_DIR = dataRoot;
 process.env.ROLEPLAI_READY_FILE = path.resolve(config.readyFile);
 process.env.PORT = "0";
