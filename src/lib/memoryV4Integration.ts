@@ -154,7 +154,6 @@ export interface MemoryV4TurnOptions {
   maxItems?: number;
   maxEpisodes?: number;
   denseEmbeddingProvider?: DenseEmbeddingProvider;
-  denseEmbeddingModel?: string;
 }
 
 export interface MemoryV4TurnResult {
