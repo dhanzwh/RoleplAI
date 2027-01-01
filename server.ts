@@ -414,10 +414,11 @@ async function startServer() {
     }
 
     const startedAt = Date.now();
+    const apiVersion = getPreferredGeminiApiVersion(model);
     const errors: string[] = [];
     for (let index = 0; index < keys.length; index++) {
       try {
-        const ai = createGeminiServerClient(keys[index], 30000);
+        const ai = createGeminiServerClient(keys[index], 30000, apiVersion);
         const response = await ai.models.generateContent({
           model,
           contents: "Reply with exactly: RoleplAI connection OK",
@@ -432,6 +433,7 @@ async function startServer() {
           success: true,
           provider: "Google AI Studio",
           model,
+          apiVersion,
           latencyMs: Date.now() - startedAt,
           replyPreview: reply.slice(0, 120),
           keysAttempted: index + 1
@@ -447,6 +449,7 @@ async function startServer() {
       success: false,
       provider: "Google AI Studio",
       model,
+      apiVersion,
       latencyMs: Date.now() - startedAt,
       error: errors.slice(-3).join(" | ") || "Gemini did not return a usable response.",
       keysAttempted: keys.length
