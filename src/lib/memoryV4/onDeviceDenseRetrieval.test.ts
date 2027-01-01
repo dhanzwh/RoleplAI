@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DenseSemanticIndex,
-  OnDeviceDenseRetrieval,
-  embeddingGemmaDocumentInput,
-  embeddingGemmaQueryInput,
+  DenseSemanticRetrieval,
+  geminiEmbeddingDocumentInput,
+  geminiEmbeddingQueryInput,
 } from './onDeviceDenseRetrieval';
 
-test('EmbeddingGemma inputs use the model-specific asymmetric task prefixes', () => {
-  assert.equal(embeddingGemmaQueryInput('  siapa ibu Arkan?  '), 'task: search result | query: siapa ibu Arkan?');
-  assert.equal(embeddingGemmaDocumentInput(' Nadia ', ' lorebook text '), 'title: Nadia | text: lorebook text');
-  assert.equal(embeddingGemmaDocumentInput(undefined, ' event '), 'title: none | text: event');
+test('Gemini Embedding 2 inputs use the model-specific asymmetric task prefixes', () => {
+  assert.equal(geminiEmbeddingQueryInput('  siapa ibu Arkan?  '), 'task: search result | query: siapa ibu Arkan?');
+  assert.equal(geminiEmbeddingDocumentInput(' Nadia ', ' lorebook text '), 'title: Nadia | text: lorebook text');
+  assert.equal(geminiEmbeddingDocumentInput(undefined, ' event '), 'title: none | text: event');
 });
 
 test('dense index validates vectors and fails closed without an allow-list', () => {
@@ -30,7 +30,7 @@ test('dense retrieval filters unauthorized memories before ranking and reranks o
       text.includes('first') ? [1, 0, 0] : [0.8, 0.2, 0],
   };
   const reranker = { score: async (_query: string, document: string) => document.includes('second') ? 0.99 : 0.2 };
-  const retrieval = new OnDeviceDenseRetrieval(index, embedding, reranker);
+  const retrieval = new DenseSemanticRetrieval(index, embedding, reranker);
   const docs = [
     { id: 'first', text: 'first memory' },
     { id: 'second', text: 'second memory' },
