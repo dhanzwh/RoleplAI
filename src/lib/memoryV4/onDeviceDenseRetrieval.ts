@@ -111,7 +111,7 @@ export function geminiEmbeddingQueryInput(query: string): string {
   return `task: search result | query: ${query.trim()}`;
 }
 
-export interface OnDeviceRetrievalOptions {
+export interface DenseRetrievalOptions {
   allowedDocumentIds: ReadonlySet<string>;
   candidateLimit?: number;
   resultLimit?: number;
@@ -146,7 +146,7 @@ export class DenseSemanticRetrieval {
   async search(
     query: string,
     documentsById: ReadonlyMap<string, DenseMemoryDocument>,
-    options: OnDeviceRetrievalOptions,
+    options: DenseRetrievalOptions,
   ): Promise<DenseSearchHit[]> {
     const queryVector = await this.embeddings.embedQuery(geminiEmbeddingQueryInput(query));
     const candidates = this.index.search(queryVector, options.allowedDocumentIds, options.candidateLimit ?? 64);
