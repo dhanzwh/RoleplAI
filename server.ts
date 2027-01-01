@@ -2893,6 +2893,13 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
               const embedded = await callGeminiEmbedding([text], "gemini-embedding-2", allGeminiKeyString, 768);
               if (!embedded.vectors[0]) throw new Error("Gemini Embedding 2 returned no document vector.");
               return embedded.vectors[0];
+            },
+            embedDocuments: async (texts: string[]) => {
+              const embedded = await callGeminiEmbedding(texts, "gemini-embedding-2", allGeminiKeyString, 768);
+              if (embedded.vectors.length !== texts.length || embedded.vectors.some(vector => !vector || vector.length !== 768)) {
+                throw new Error("Gemini Embedding 2 returned an incomplete document batch.");
+              }
+              return embedded.vectors;
             }
           } : undefined,
         });
