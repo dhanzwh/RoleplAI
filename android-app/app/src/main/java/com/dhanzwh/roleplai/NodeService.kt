@@ -28,6 +28,7 @@ class NodeService : Service() {
 
         thread(name = "roleplai-node-runtime") {
             try {
+                File(filesDir, "on-device-models").takeIf { it.exists() }?.deleteRecursively()
                 val runtimeRoot = prepareRuntimeBundle()
                 val dataRoot = File(filesDir, "roleplai-data").apply { mkdirs() }
                 val logRoot = File(filesDir, "roleplai-logs").apply { mkdirs() }
