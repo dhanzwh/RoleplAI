@@ -1,4 +1,4 @@
-/** Optional dense retrieval contracts for native on-device embedding and cross-encoder reranking. */
+/** Dense retrieval contracts for server-side cloud embeddings and cosine ranking. */
 export interface DenseEmbeddingProvider {
   embedQuery(text: string): Promise<number[]>;
   embedDocument(text: string): Promise<number[]>;
@@ -41,12 +41,12 @@ function cosine(left: Float32Array, right: Float32Array): number {
 }
 
 /** Separate, disposable vector sidecar. It never mutates lorebook source records. */
-export interface DenseSemanticSnapshot { version: 1; dimension: number; documents: Array<{ id: string; vector: number[]; sourceRevision?: string }>; }
+export interface DenseSemanticSnapshot { version: 2; modelId: string; dimension: number; documents: Array<{ id: string; vector: number[]; sourceRevision?: string }>; }
 
 export class DenseSemanticIndex {
   private readonly vectors = new Map<string, { vector: Float32Array; sourceRevision?: string }>();
 
-  constructor(readonly dimension = 768) {
+  constructor(readonly dimension = 768, readonly modelId = "gemini-embedding-2") {
     if (!Number.isInteger(dimension) || dimension < 1) throw new Error('Embedding dimension must be a positive integer.');
   }
 
@@ -58,12 +58,12 @@ export class DenseSemanticIndex {
   has(id: string): boolean { return this.vectors.has(id); }
 
   toJSON(): DenseSemanticSnapshot {
-    return { version: 1, dimension: this.dimension, documents: [...this.vectors.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([id, entry]) => ({ id, vector: Array.from(entry.vector), sourceRevision: entry.sourceRevision })) };
+    return { version: 2, modelId: this.modelId, dimension: this.dimension, documents: [...this.vectors.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([id, entry]) => ({ id, vector: Array.from(entry.vector), sourceRevision: entry.sourceRevision })) };
   }
 
   static fromJSON(snapshot: DenseSemanticSnapshot): DenseSemanticIndex {
-    if (snapshot.version !== 1 || !Array.isArray(snapshot.documents)) throw new Error('Unsupported dense semantic snapshot.');
-    const index = new DenseSemanticIndex(snapshot.dimension);
+    if (snapshot.version !== 2 || snapshot.modelId !== "gemini-embedding-2" || !Array.isArray(snapshot.documents)) throw new Error('Unsupported or incompatible dense semantic snapshot.');
+    const index = new DenseSemanticIndex(snapshot.dimension, snapshot.modelId);
     for (const document of snapshot.documents) index.upsert(document.id, document.vector, document.sourceRevision);
     return index;
   }
@@ -98,8 +98,8 @@ export class DenseSemanticIndex {
   }
 }
 
-/** EmbeddingGemma 2 uses asymmetric task prefixes; keep them centralized and identical on index/query paths. */
-export function embeddingGemmaDocumentInput(title: string | undefined, text: string): string {
+/** Gemini Embedding 2 uses asymmetric task prefixes; keep them centralized and identical on index/query paths. */
+export function geminiEmbeddingDocumentInput(title: string | undefined, text: string): string {
   const cleanText = text.trim();
   const cleanTitle = title?.trim();
   return cleanTitle
@@ -107,7 +107,7 @@ export function embeddingGemmaDocumentInput(title: string | undefined, text: str
     : `title: none | text: ${cleanText}`;
 }
 
-export function embeddingGemmaQueryInput(query: string): string {
+export function geminiEmbeddingQueryInput(query: string): string {
   return `task: search result | query: ${query.trim()}`;
 }
 
@@ -125,7 +125,7 @@ export class OnDeviceDenseRetrieval {
   ) {}
 
   async indexDocument(document: DenseMemoryDocument): Promise<void> {
-    const vector = await this.embeddings.embedDocument(embeddingGemmaDocumentInput(document.title, document.text));
+    const vector = await this.embeddings.embedDocument(geminiEmbeddingDocumentInput(document.title, document.text));
     this.index.upsert(document.id, vector, document.sourceRevision);
   }
 
@@ -148,7 +148,7 @@ export class OnDeviceDenseRetrieval {
     documentsById: ReadonlyMap<string, DenseMemoryDocument>,
     options: OnDeviceRetrievalOptions,
   ): Promise<DenseSearchHit[]> {
-    const queryVector = await this.embeddings.embedQuery(embeddingGemmaQueryInput(query));
+    const queryVector = await this.embeddings.embedQuery(geminiEmbeddingQueryInput(query));
     const candidates = this.index.search(queryVector, options.allowedDocumentIds, options.candidateLimit ?? 64);
     const present = candidates.flatMap(candidate => {
       const document = documentsById.get(candidate.id);
