@@ -110,7 +110,6 @@ export interface MemoryV4SessionStatus {
   retrievalMode: "gemini-embedding-dense" | "colbert-hybrid" | "bm25f-fallback";
   denseSemanticIndexLoaded: boolean;
   denseSemanticDocumentsCount: number;
-  nativeDenseBridgeAttached: boolean;
   colbertModel: {
     modelId: string;
     androidArtifactId: string;
@@ -1153,7 +1152,6 @@ export class MemoryV4HostManager {
       retrievalMode: hasColbert ? "colbert-hybrid" : state.denseIndex.size > 0 ? "gemini-embedding-dense" : "bm25f-fallback",
       denseSemanticIndexLoaded: state.denseIndex.size > 0,
       denseSemanticDocumentsCount: state.denseIndex.size,
-      nativeDenseBridgeAttached: false,
       colbertModel: {
         modelId: JINA_COLBERT_V2_ANDROID.modelId,
         androidArtifactId: JINA_COLBERT_V2_ANDROID.androidArtifactId,
