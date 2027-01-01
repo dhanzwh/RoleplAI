@@ -23,7 +23,6 @@ import java.util.UUID
 class RoleplAIViewModel(application: Application) : AndroidViewModel(application) {
     private val store = LocalStore(application)
     private val api = RoleplAIApi()
-    private val modelFiles = OnDeviceModelFiles(application)
     private val mutableState = MutableStateFlow(RoleplayUiState())
     val state = mutableState.asStateFlow()
     private var chatJob: Job? = null
@@ -47,13 +46,6 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
                     settings = settings,
                     sessions = sessions,
                     activeSessionId = sessions.firstOrNull()?.id,
-                    embeddingGemmaInstalled = modelFiles.hasEmbeddingGemma(),
-                    qwenRerankerInstalled = modelFiles.hasQwenReranker(),
-                    modelDownloadStatus = if (modelFiles.hasEmbeddingGemma() || modelFiles.hasQwenReranker()) {
-                        "Installed model files are verified in app-private storage."
-                    } else {
-                        "Optional on-device models are not installed."
-                    }
                 )
             }
         }
@@ -121,50 +113,6 @@ class RoleplAIViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { store.saveSettings(getApplication(), settings) }
     }
 
-
-    fun downloadEmbeddingGemma() {
-        downloadOptionalModel("EmbeddingGemma 2") { progress ->
-            modelFiles.downloadEmbeddingGemma(progress)
-        }
-    }
-
-    fun downloadQwenReranker() {
-        downloadOptionalModel("Qwen3-Reranker-0.6B") { progress ->
-            modelFiles.downloadQwenReranker(progress)
-        }
-    }
-
-    private fun downloadOptionalModel(label: String, operation: ((Int) -> Unit) -> Unit) {
-        if (mutableState.value.isDownloadingModels) return
-        mutableState.update {
-            it.copy(isDownloadingModels = true, modelDownloadProgress = 0, modelDownloadStatus = "Downloading $label…", error = "")
-        }
-        viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    operation { progress ->
-                        mutableState.update { it.copy(modelDownloadProgress = progress) }
-                    }
-                }
-                val embeddingInstalled = modelFiles.hasEmbeddingGemma()
-                val rerankerInstalled = modelFiles.hasQwenReranker()
-                mutableState.update {
-                    it.copy(
-                        embeddingGemmaInstalled = embeddingInstalled,
-                        qwenRerankerInstalled = rerankerInstalled,
-                        modelDownloadProgress = 100,
-                        modelDownloadStatus = "$label installed and SHA-256 verified."
-                    )
-                }
-            } catch (error: Throwable) {
-                mutableState.update {
-                    it.copy(modelDownloadStatus = "$label download failed: ${error.message ?: "unknown error"}")
-                }
-            } finally {
-                mutableState.update { it.copy(isDownloadingModels = false) }
-            }
-        }
-    }
 
     fun sendMessage(rawText: String) {
         val text = rawText.trim()
