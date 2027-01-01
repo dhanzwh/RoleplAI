@@ -161,7 +161,7 @@ export interface MemoryV4TurnResult {
   context: MemoryContextResult;
   voiceDirectives: VoiceDirective[];
   promptBlock: string;
-  retrievalMode: "embeddinggemma-qwen-hybrid" | "embeddinggemma-dense" | "colbert-hybrid" | "bm25f-fallback";
+  retrievalMode: "gemini-embedding-dense" | "colbert-hybrid" | "bm25f-fallback";
   countryLockIds: string[];
   lorebookAudit: LorebookImmutabilityAudit | null;
   warnings: string[];
