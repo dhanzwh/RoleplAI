@@ -2,6 +2,7 @@
 export interface DenseEmbeddingProvider {
   embedQuery(text: string): Promise<number[]>;
   embedDocument(text: string): Promise<number[]>;
+  embedDocuments?(texts: string[]): Promise<number[][]>;
 }
 
 export interface DenseMemoryDocument {
@@ -126,6 +127,22 @@ export class DenseSemanticRetrieval {
   async indexDocuments(documents: DenseMemoryDocument[]): Promise<{ indexed: string[]; failed: Array<{ id: string; message: string }> }> {
     const indexed: string[] = [];
     const failed: Array<{ id: string; message: string }> = [];
+    if (documents.length === 0) return { indexed, failed };
+    if (this.embeddings.embedDocuments) {
+      try {
+        const inputs = documents.map(document => geminiEmbeddingDocumentInput(document.title, document.text));
+        const vectors = await this.embeddings.embedDocuments(inputs);
+        if (vectors.length !== documents.length) throw new Error("Gemini Embedding 2 returned a mismatched document batch.");
+        for (let index = 0; index < documents.length; index++) {
+          this.index.upsert(documents[index].id, vectors[index], documents[index].sourceRevision);
+          indexed.push(documents[index].id);
+        }
+        return { indexed, failed };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return { indexed, failed: documents.map(document => ({ id: document.id, message })) };
+      }
+    }
     for (const document of documents) {
       try {
         await this.indexDocument(document);
