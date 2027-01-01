@@ -5,7 +5,7 @@ import {
   DenseSemanticRetrieval,
   geminiEmbeddingDocumentInput,
   geminiEmbeddingQueryInput,
-} from './onDeviceDenseRetrieval';
+} from './denseSemanticRetrieval';
 
 test('Gemini Embedding 2 inputs use the model-specific asymmetric task prefixes', () => {
   assert.equal(geminiEmbeddingQueryInput('  siapa ibu Arkan?  '), 'task: search result | query: siapa ibu Arkan?');
