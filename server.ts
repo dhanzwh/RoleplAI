@@ -2886,12 +2886,12 @@ Gunakan array sections/items. Setiap item harus atomik dan cukup spesifik. Jika 
           denseEmbeddingModel: settings?.geminiEmbeddingModel || "gemini-embedding-2",
           denseEmbeddingProvider: allGeminiKeyString ? {
             embedQuery: async (text: string) => {
-              const embedded = await callGeminiEmbedding([text], settings?.geminiEmbeddingModel || "gemini-embedding-2", allGeminiKeyString, 768);
+              const embedded = await callGeminiEmbedding([text], "gemini-embedding-2", allGeminiKeyString, 768);
               if (!embedded.vectors[0]) throw new Error("Gemini Embedding 2 returned no query vector.");
               return embedded.vectors[0];
             },
             embedDocument: async (text: string) => {
-              const embedded = await callGeminiEmbedding([text], settings?.geminiEmbeddingModel || "gemini-embedding-2", allGeminiKeyString, 768);
+              const embedded = await callGeminiEmbedding([text], "gemini-embedding-2", allGeminiKeyString, 768);
               if (!embedded.vectors[0]) throw new Error("Gemini Embedding 2 returned no document vector.");
               return embedded.vectors[0];
             }
