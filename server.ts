@@ -3,6 +3,7 @@ import http from "http";
 import path from "path";
 import crypto from "crypto";
 import { normalizeCharacterAddressing } from "./src/lib/characterAddressing";
+import { getAlternateGeminiApiVersion, getPreferredGeminiApiVersion } from "./src/lib/geminiApiVersion";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import dotenv from "dotenv";
 import fs from "fs";
@@ -293,23 +294,7 @@ function isGemini4HighReasoningModel(modelName: string | undefined): boolean {
   );
 }
 
-function getPreferredGeminiApiVersion(modelName: string | undefined): "v1" | "v1beta" {
-  const lower = (modelName || "").toLowerCase().trim();
-  if (
-    isGemini4Model(lower) &&
-    !lower.includes("preview") &&
-    !lower.includes("experimental") &&
-    !lower.includes("latest") &&
-    !lower.includes("tts")
-  ) {
-    return "v1";
-  }
-  return "v1beta";
-}
 
-function getAlternateGeminiApiVersion(currentVersion: "v1" | "v1beta"): "v1" | "v1beta" {
-  return currentVersion === "v1beta" ? "v1" : "v1beta";
-}
 
 function createGeminiServerClient(
   apiKey: string,
@@ -411,6 +396,64 @@ async function startServer() {
   // API Check/Health Endpoint
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
+  });
+  
+  // Live Google AI Studio connectivity check. This deliberately performs a tiny
+  // real generateContent request through the same server-side SDK path as chat.
+  // API keys are never returned to the browser or included in response payloads.
+  app.post("/api/gemini/connection-test", async (req, res) => {
+    const requestedModel = typeof req.body?.model === "string" ? req.body.model.trim() : "";
+    const model = requestedModel || "gemini-2.5-flash";
+    if (model.length > 128 || !/^[a-zA-Z0-9._-]+$/.test(model)) {
+      return res.status(400).json({ success: false, error: "Nama model Gemini tidak valid." });
+    }
+
+    const keys = getShuffledApiKeys(req.body?.apiKey, process.env.GEMINI_API_KEY);
+    if (keys.length === 0) {
+      return res.status(400).json({ success: false, error: "API Key Gemini tidak ditemukan. Isi API Key di Settings terlebih dahulu." });
+    }
+
+    const startedAt = Date.now();
+    const apiVersion = getPreferredGeminiApiVersion(model);
+    const errors: string[] = [];
+    for (let index = 0; index < keys.length; index++) {
+      try {
+        const ai = createGeminiServerClient(keys[index], 30000, apiVersion);
+        const response = await ai.models.generateContent({
+          model,
+          contents: "Reply with exactly: RoleplAI connection OK",
+          config: { temperature: 0, maxOutputTokens: 32 }
+        });
+        const reply = (response.text || response.candidates?.[0]?.content?.parts?.map((part: any) => part?.text || "").join("") || "").trim();
+        if (!reply) {
+          errors.push(`Key ${index + 1}: Gemini returned an empty response.`);
+          continue;
+        }
+        return res.json({
+          success: true,
+          provider: "Google AI Studio",
+          model,
+          apiVersion,
+          latencyMs: Date.now() - startedAt,
+          replyPreview: reply.slice(0, 120),
+          keysAttempted: index + 1
+        });
+      } catch (error: any) {
+        const rawMessage = String(error?.message || error || "Unknown Gemini error");
+        const message = keys.reduce((safe, key) => safe.split(key).join("[redacted]"), rawMessage).replace(/\s+/g, " ").slice(0, 220);
+        errors.push(`Key ${index + 1}: ${message}`);
+      }
+    }
+
+    return res.status(502).json({
+      success: false,
+      provider: "Google AI Studio",
+      model,
+      apiVersion,
+      latencyMs: Date.now() - startedAt,
+      error: errors.slice(-3).join(" | ") || "Gemini did not return a usable response.",
+      keysAttempted: keys.length
+    });
   });
 
   // Reset server-side API key cooldowns & dead-key quarantine when user updates or tests keys

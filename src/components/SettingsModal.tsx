@@ -135,6 +135,42 @@ export function SettingsModal(props: SettingsModalProps) {
 
   const [isTestingEmbedding, setIsTestingEmbedding] = useState<boolean>(false);
   const [embeddingTestResult, setEmbeddingTestResult] = useState<any>(null);
+  const [isTestingGemini, setIsTestingGemini] = useState(false);
+  const [geminiConnectionResult, setGeminiConnectionResult] = useState<any>(null);
+
+  const handleTestGeminiConnection = async () => {
+    if (parseApiKeys(settings.apiKey).length === 0) {
+      setGeminiConnectionResult({ success: false, error: "Isi API Key Gemini terlebih dahulu." });
+      return;
+    }
+    setIsTestingGemini(true);
+    setGeminiConnectionResult(null);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 35000);
+    try {
+      const response = await fetch("/api/gemini/connection-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey: settings.apiKey, model: settings.model }),
+        signal: controller.signal
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || `Server returned HTTP ${response.status}`);
+      }
+      setGeminiConnectionResult(result);
+    } catch (error: any) {
+      setGeminiConnectionResult({
+        success: false,
+        error: error?.name === "AbortError"
+          ? "Tes koneksi melewati batas 35 detik. Periksa server atau koneksi jaringan."
+          : (error?.message || String(error))
+      });
+    } finally {
+      clearTimeout(timeout);
+      setIsTestingGemini(false);
+    }
+  };
   const [isReEmbedding, setIsReEmbedding] = useState<boolean>(false);
   const [reEmbeddingStatusMsg, setReEmbeddingStatusMsg] = useState<string>("");
   const [reEmbeddingProgress, setReEmbeddingProgress] = useState<{ completed: number; total: number } | null>(null);
@@ -1191,6 +1227,37 @@ export function SettingsModal(props: SettingsModalProps) {
                         placeholder="Masukkan satu atau beberapa API Key Gemini (1 kunci per baris, atau pisahkan dengan koma)..."
                         className="w-full bg-[#1b0e16] border border-[#522b40] focus:border-pink-500 rounded-xl px-4 py-3.5 text-sm text-gray-100 focus:outline-none font-mono leading-relaxed min-h-[180px] resize-y shadow-inner custom-scrollbar selection:bg-pink-500/40"
                       />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleTestGeminiConnection}
+                          disabled={isTestingGemini}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-all",
+                            isTestingGemini
+                              ? "bg-[#38222d] border-[#4d283c] text-gray-400 cursor-wait"
+                              : "bg-emerald-900/30 hover:bg-emerald-900/50 border-emerald-700/50 text-emerald-200 cursor-pointer"
+                          )}
+                        >
+                          {isTestingGemini ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
+                          {isTestingGemini ? "Menghubungi Google AI Studio..." : "Tes Koneksi Gemini"}
+                        </button>
+                        {geminiConnectionResult && (
+                          <span className={cn(
+                            "text-[11px] font-mono",
+                            geminiConnectionResult.success ? "text-emerald-300" : "text-rose-300"
+                          )}>
+                            {geminiConnectionResult.success
+                              ? `✓ Server terhubung • ${geminiConnectionResult.model} • ${geminiConnectionResult.latencyMs} ms • ${geminiConnectionResult.keysAttempted} key`
+                              : `✕ ${geminiConnectionResult.error}`}
+                          </span>
+                        )}
+                      </div>
+                      {geminiConnectionResult?.success && (
+                        <p className="text-[10.5px] text-emerald-300/80">
+                          Balasan uji: <span className="font-mono">{geminiConnectionResult.replyPreview}</span>
+                        </p>
+                      )}
                       <div className="space-y-1 text-[11px] text-gray-400 leading-relaxed bg-[#23121c]/60 p-2.5 rounded-lg border border-[#3d1f2e]/60">
                         <p className="flex items-start gap-1.5 text-gray-300">
                           <span className="text-pink-400 font-bold shrink-0">🔀</span>

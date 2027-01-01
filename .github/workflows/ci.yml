@@ -38,5 +38,7 @@ jobs:
         run: npm run lint
       - name: Run deterministic Memory V4 regression tests
         run: npm run test:memory-v4
+      - name: Run Gemini API version regression tests
+        run: npm run test:gemini-api-version
       - name: Build application
         run: npm run build

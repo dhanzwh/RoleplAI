@@ -4147,7 +4147,9 @@ ${charData.mes_example || ''}`;
             </div>
           </button>
           <button 
-            onClick={() => setIsSettingsOpen(true)}
+            type="button"
+            onClick={stableOpenSettings}
+            aria-label="Buka Pengaturan Lengkap"
             className="w-full flex items-center justify-between px-3.5 py-2.5 text-gray-200 hover:text-white bg-[#25131e]/80 hover:bg-[#38222d] rounded-xl transition-all text-xs font-semibold border border-[#452a38] cursor-pointer shadow-sm active:scale-[0.98]"
           >
             <div className="flex items-center gap-2">
@@ -4765,7 +4767,14 @@ ${charData.mes_example || ''}`;
 
       {/* Settings Modal (Categorized 8-Tab Layout) */}
       {isSettingsOpen && (
-        <Suspense fallback={null}>
+        <Suspense fallback={
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm" role="status" aria-live="polite">
+            <div className="flex items-center gap-3 rounded-xl border border-[#4d283c] bg-[#1a0c14] px-5 py-4 text-sm text-pink-200 shadow-2xl">
+              <Loader2 size={18} className="animate-spin text-pink-400" />
+              Memuat panel pengaturan...
+            </div>
+          </div>
+        }>
           <SettingsModal
             isOpen={isSettingsOpen}
             onClose={() => setIsSettingsOpen(false)}
