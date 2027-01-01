@@ -452,7 +452,8 @@ async function startServer() {
           keysAttempted: index + 1
         });
       } catch (error: any) {
-        const message = String(error?.message || error || "Unknown Gemini error").replace(/\\s+/g, " ").slice(0, 220);
+        const rawMessage = String(error?.message || error || "Unknown Gemini error");
+        const message = keys.reduce((safe, key) => safe.split(key).join("[redacted]"), rawMessage).replace(/\s+/g, " ").slice(0, 220);
         errors.push(`Key ${index + 1}: ${message}`);
       }
     }
