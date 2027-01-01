@@ -155,11 +155,6 @@ data class RoleplayUiState(
     val memory: MemorySnapshot? = null,
     val error: String = "",
     val notice: String = "",
-    val embeddingGemmaInstalled: Boolean = false,
-    val qwenRerankerInstalled: Boolean = false,
-    val isDownloadingModels: Boolean = false,
-    val modelDownloadProgress: Int = 0,
-    val modelDownloadStatus: String = "Optional on-device models are not installed."
 ) {
     val activeSession: RoleplaySession?
         get() = sessions.firstOrNull { it.id == activeSessionId }
