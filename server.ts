@@ -3,6 +3,7 @@ import http from "http";
 import path from "path";
 import crypto from "crypto";
 import { normalizeCharacterAddressing } from "./src/lib/characterAddressing";
+import { getAlternateGeminiApiVersion, getPreferredGeminiApiVersion } from "./src/lib/geminiApiVersion";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import dotenv from "dotenv";
 import fs from "fs";
@@ -293,23 +294,7 @@ function isGemini4HighReasoningModel(modelName: string | undefined): boolean {
   );
 }
 
-function getPreferredGeminiApiVersion(modelName: string | undefined): "v1" | "v1beta" {
-  const lower = (modelName || "").toLowerCase().trim();
 
-  // Match the current @google/genai Gemini Developer API default: stable v1.
-  // Preview/experimental aliases and TTS models may still require v1beta.
-  const requiresBeta =
-    lower.includes("preview") ||
-    lower.includes("experimental") ||
-    lower.includes("latest") ||
-    lower.includes("tts");
-
-  return requiresBeta ? "v1beta" : "v1";
-}
-
-function getAlternateGeminiApiVersion(currentVersion: "v1" | "v1beta"): "v1" | "v1beta" {
-  return currentVersion === "v1beta" ? "v1" : "v1beta";
-}
 
 function createGeminiServerClient(
   apiKey: string,
