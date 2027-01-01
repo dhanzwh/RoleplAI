@@ -51,8 +51,7 @@ import {
   type MemoryEngineSnapshot,
 } from "./memoryV4/roleplayMemoryEngine";
 import { SemanticRetrievalIndex } from "./memoryV4/semanticRetrieval";
-import { DenseSemanticIndex, OnDeviceDenseRetrieval } from "./memoryV4/onDeviceDenseRetrieval";
-import { createAndroidNativeModelBridge, type AndroidNativeModelBridge } from "./memoryV4/androidNativeModelBridge";
+import { DenseSemanticIndex, DenseSemanticRetrieval, type DenseEmbeddingProvider } from "./memoryV4/onDeviceDenseRetrieval";
 import {
   AndroidColbertSemanticAdapter,
   type AndroidColbertBridge,
@@ -108,7 +107,7 @@ export interface MemoryV4SessionStatus {
   activeWorldFacts: number;
   npcProfileEvolutions: number;
   npcKnowledgeGrants: number;
-  retrievalMode: "embeddinggemma-qwen-hybrid" | "embeddinggemma-dense" | "colbert-hybrid" | "bm25f-fallback";
+  retrievalMode: "gemini-embedding-dense" | "colbert-hybrid" | "bm25f-fallback";
   denseSemanticIndexLoaded: boolean;
   denseSemanticDocumentsCount: number;
   nativeDenseBridgeAttached: boolean;
@@ -154,6 +153,8 @@ export interface MemoryV4TurnOptions {
   tokenBudget?: number;
   maxItems?: number;
   maxEpisodes?: number;
+  denseEmbeddingProvider?: DenseEmbeddingProvider;
+  denseEmbeddingModel?: string;
 }
 
 export interface MemoryV4TurnResult {
@@ -372,13 +373,11 @@ function validateSnapshotPayload(payload: unknown): AnyMemoryV4Snapshot {
 
 export class MemoryV4HostManager {
   private readonly baseDir: string;
-  private readonly nativeDenseBridge: AndroidNativeModelBridge | null;
   private readonly backupsDir: string;
   private readonly sessions = new Map<string, SessionState>();
 
   constructor(baseDir: string = DEFAULT_BASE_DIR) {
     this.baseDir = path.resolve(baseDir);
-    this.nativeDenseBridge = process.env.ROLEPLAI_NATIVE_MODEL_URL ? createAndroidNativeModelBridge(process.env.ROLEPLAI_NATIVE_MODEL_URL) : null;
     this.backupsDir = resolveConfinedPath(this.baseDir, "backups");
     this.ensureDirs();
   }
@@ -439,7 +438,7 @@ export class MemoryV4HostManager {
       }
     }
 
-    let denseIndex = new DenseSemanticIndex(768);
+    let denseIndex = new DenseSemanticIndex(768, "gemini-embedding-2");
     if (fs.existsSync(denseIndexPath)) {
       try {
         denseIndex = DenseSemanticIndex.fromJSON(JSON.parse(fs.readFileSync(denseIndexPath, "utf8")));
@@ -968,62 +967,45 @@ export class MemoryV4HostManager {
     let context: MemoryContextResult;
     let retrievalMode: MemoryV4TurnResult["retrievalMode"] = "bm25f-fallback";
 
-    if (this.nativeDenseBridge) {
+    if (input.denseEmbeddingProvider) {
       try {
-        const health = await this.nativeDenseBridge.health();
-        if (health.embeddingGemmaInstalled) {
-          const sourceRecords = state.engine.list().filter(record => record.sourceId.startsWith(`${IMMUTABLE_LOREBOOK_NAMESPACE}:`));
-          const denseRevisionFor = (record: MemoryRecord) => `${record.sourceRevision ?? ""}:meta:${record.lorebookStructure?.reviewedAt ?? 0}`;
-          const missingRecords = sourceRecords.filter(record => !state.denseIndex.has(record.id) || state.denseIndex.getSourceRevision(record.id) !== denseRevisionFor(record)).slice(0, 12);
-          if (missingRecords.length > 0) {
-            const adapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge, health.qwenRerankerInstalled ? this.nativeDenseBridge : undefined);
-            const indexed = await adapter.indexDocuments(missingRecords.map(record => ({
-              id: record.id,
-              title: record.title,
-              text: record.lorebookStructure ? `${record.text}\n${buildStructuredLoreSearchText(record.lorebookStructure)}` : record.text,
-              sourceRevision: denseRevisionFor(record),
-            })));
-            this.persistDenseIndex(this.getSessionPaths(input.sessionId).safeId, state.denseIndex);
-            if (indexed.failed.length > 0) warnings.push(`Dense indexing skipped ${indexed.failed.length} lorebook entries: ${indexed.failed[0].message}`);
-          }
-          const documents = new Map(sourceRecords.map(record => [record.id, {
+        const sourceRecords = state.engine.list().filter(record => record.sourceId.startsWith(`${IMMUTABLE_LOREBOOK_NAMESPACE}:`));
+        const denseRevisionFor = (record: MemoryRecord) => `${record.sourceRevision ?? ""}:meta:${record.lorebookStructure?.reviewedAt ?? 0}`;
+        const missingRecords = sourceRecords.filter(record => !state.denseIndex.has(record.id) || state.denseIndex.getSourceRevision(record.id) !== denseRevisionFor(record)).slice(0, 12);
+        if (missingRecords.length > 0) {
+          const adapter = new DenseSemanticRetrieval(state.denseIndex, input.denseEmbeddingProvider);
+          const indexed = await adapter.indexDocuments(missingRecords.map(record => ({
             id: record.id,
             title: record.title,
             text: record.lorebookStructure ? `${record.text}\n${buildStructuredLoreSearchText(record.lorebookStructure)}` : record.text,
             sourceRevision: denseRevisionFor(record),
-          }]));
-          const allowedDocumentIds = state.engine.getEligibleMemoryIds(contextOptions);
-          if (state.denseIndex.size > 0) {
-            const searchOptions = { allowedDocumentIds, candidateLimit: 12, resultLimit: 8 };
-            let hits;
-            if (health.qwenRerankerInstalled) {
-              try {
-                const rerankedAdapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge, this.nativeDenseBridge);
-                hits = await rerankedAdapter.search(input.query, documents, searchOptions);
-                retrievalMode = "embeddinggemma-qwen-hybrid";
-              } catch (rerankerError) {
-                warnings.push(`Qwen reranking failed; dense-only recall used. ${rerankerError instanceof Error ? rerankerError.message : String(rerankerError)}`);
-                const denseOnlyAdapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge);
-                hits = await denseOnlyAdapter.search(input.query, documents, searchOptions);
-                retrievalMode = "embeddinggemma-dense";
-              }
-            } else {
-              const denseOnlyAdapter = new OnDeviceDenseRetrieval(state.denseIndex, this.nativeDenseBridge);
-              hits = await denseOnlyAdapter.search(input.query, documents, searchOptions);
-              retrievalMode = "embeddinggemma-dense";
-            }
-            contextOptions.externalSemanticHits = hits.map(hit => ({
-              id: hit.id,
-              score: hit.rerankerScore ?? hit.cosineScore,
-            }));
-          }
-          if (missingRecords.length > 0) warnings.push(`EmbeddingGemma is indexing lorebook entries in small batches (${state.denseIndex.size}/${sourceRecords.length} indexed).`);
-        } else {
-          warnings.push("EmbeddingGemma 2 is not installed; BM25F/RRF remains active.");
+          })));
+          this.persistDenseIndex(this.getSessionPaths(input.sessionId).safeId, state.denseIndex);
+          if (indexed.failed.length > 0) warnings.push(`Cloud embedding skipped ${indexed.failed.length} lorebook entries: ${indexed.failed[0].message}`);
         }
+        const documents = new Map(sourceRecords.map(record => [record.id, {
+          id: record.id,
+          title: record.title,
+          text: record.lorebookStructure ? `${record.text}\n${buildStructuredLoreSearchText(record.lorebookStructure)}` : record.text,
+          sourceRevision: denseRevisionFor(record),
+        }]));
+        const allowedDocumentIds = state.engine.getEligibleMemoryIds(contextOptions);
+        if (state.denseIndex.size > 0) {
+          const adapter = new DenseSemanticRetrieval(state.denseIndex, input.denseEmbeddingProvider);
+          const hits = await adapter.search(input.query, documents, {
+            allowedDocumentIds,
+            candidateLimit: 12,
+            resultLimit: 8,
+          });
+          contextOptions.externalSemanticHits = hits.map(hit => ({ id: hit.id, score: hit.cosineScore }));
+          retrievalMode = "gemini-embedding-dense";
+        }
+        if (missingRecords.length > 0) warnings.push(`Gemini Embedding 2 indexed ${Math.min(state.denseIndex.size, sourceRecords.length)}/${sourceRecords.length} lorebook entries; remaining entries will be indexed on later turns.`);
       } catch (error) {
-        warnings.push(`On-device dense retrieval failed; BM25F/RRF fallback used. ${error instanceof Error ? error.message : String(error)}`);
+        warnings.push(`Gemini Embedding 2 retrieval failed; BM25F/RRF fallback used. ${error instanceof Error ? error.message : String(error)}`);
       }
+    } else {
+      warnings.push("Gemini Embedding 2 is unavailable because no Google AI Studio API key is configured; BM25F/RRF remains active.");
     }
 
     if (state.nativeBridge && state.semanticIndex && state.semanticIndex.size > 0) {
@@ -1037,7 +1019,7 @@ export class MemoryV4HostManager {
       if (retrievalMode === "bm25f-fallback") retrievalMode = fellBack ? "bm25f-fallback" : "colbert-hybrid";
     } else {
       context = state.engine.buildContext(input.query, contextOptions);
-      if (retrievalMode === "bm25f-fallback" && !state.nativeBridge && !this.nativeDenseBridge) {
+      if (retrievalMode === "bm25f-fallback" && !state.nativeBridge) {
         warnings.push(
           "ColBERT native Android ONNX bridge not attached in this runtime; BM25F/RRF lexical fallback used."
         );
@@ -1169,10 +1151,10 @@ export class MemoryV4HostManager {
       activeWorldFacts: state.engine.worldState.query().length,
       npcProfileEvolutions: state.engine.npcProfiles.listEvolutions().length,
       npcKnowledgeGrants: state.engine.knowledge.toJSON().grants.length,
-      retrievalMode: hasColbert ? "colbert-hybrid" : state.denseIndex.size > 0 ? "embeddinggemma-dense" : "bm25f-fallback",
+      retrievalMode: hasColbert ? "colbert-hybrid" : state.denseIndex.size > 0 ? "gemini-embedding-dense" : "bm25f-fallback",
       denseSemanticIndexLoaded: state.denseIndex.size > 0,
       denseSemanticDocumentsCount: state.denseIndex.size,
-      nativeDenseBridgeAttached: Boolean(this.nativeDenseBridge),
+      nativeDenseBridgeAttached: false,
       colbertModel: {
         modelId: JINA_COLBERT_V2_ANDROID.modelId,
         androidArtifactId: JINA_COLBERT_V2_ANDROID.androidArtifactId,
