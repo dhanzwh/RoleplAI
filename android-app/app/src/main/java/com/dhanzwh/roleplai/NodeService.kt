@@ -17,7 +17,6 @@ import android.util.Base64
 import kotlin.concurrent.thread
 
 class NodeService : Service() {
-    private var nativeModelServer: AndroidNativeModelServer? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -30,8 +29,6 @@ class NodeService : Service() {
         thread(name = "roleplai-node-runtime") {
             try {
                 val runtimeRoot = prepareRuntimeBundle()
-                val nativeModels = AndroidNativeModelServer(OnDeviceModelFiles(this)).also { it.start() }
-                nativeModelServer = nativeModels
                 val dataRoot = File(filesDir, "roleplai-data").apply { mkdirs() }
                 val logRoot = File(filesDir, "roleplai-logs").apply { mkdirs() }
                 val readyFile = File(cacheDir, "roleplai-ready-${System.currentTimeMillis()}.txt")
@@ -45,7 +42,6 @@ class NodeService : Service() {
                     .put("dataRoot", dataRoot.absolutePath)
                     .put("readyFile", readyFile.absolutePath)
                     .put("token", token)
-                    .put("nativeModelPort", nativeModels.port)
                 configFile.writeText(config.toString())
 
                 val logFile = File(logRoot, "node.log")
@@ -133,8 +129,6 @@ class NodeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
-        nativeModelServer?.close()
-        nativeModelServer = null
         super.onDestroy()
     }
 
