@@ -117,7 +117,7 @@ export interface OnDeviceRetrievalOptions {
   resultLimit?: number;
 }
 
-export class OnDeviceDenseRetrieval {
+export class DenseSemanticRetrieval {
   constructor(
     readonly index: DenseSemanticIndex,
     private readonly embeddings: DenseEmbeddingProvider,
